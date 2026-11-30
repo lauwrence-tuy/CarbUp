@@ -2,19 +2,17 @@ import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { DAY_TYPE_LABELS, formatMinutes, type FuelingPlan } from "@/lib/fueling";
+import { formatMinutes, type FuelingPlan } from "@/lib/fueling";
+import { COACH_DISCLAIMER, MAX_ACTIONS, templateCoach } from "@/lib/fueling-coach-template";
 import { getAiModel } from "./meal-parser";
 import type { TokenUsage } from "./pricing";
 
 /** Bump when the prompt or schema changes, so old cache entries stop matching. */
 export const FUELING_COACH_VERSION = "fuel-coach-v1";
 
-export const COACH_DISCLAIMER =
-  "General sports-nutrition guidance from your logged rides and food. Not medical or dietary advice.";
 
 const MAX_HEADLINE_LENGTH = 120;
 const MAX_ADVICE_LENGTH = 700;
-const MAX_ACTIONS = 3;
 const MAX_ACTION_LENGTH = 200;
 
 /**
@@ -34,6 +32,9 @@ export const coachSchema = z.object({
 });
 
 export type CoachMessage = z.infer<typeof coachSchema>;
+
+// The template lives in a client-safe module so the sample dashboard can use it.
+export { COACH_DISCLAIMER, templateCoach };
 
 export type CoachResult = {
   coach: CoachMessage;
@@ -120,40 +121,6 @@ export function validateCoach(coach: CoachMessage, plan: FuelingPlan): CoachMess
   }
 
   return cleaned;
-}
-
-/** The same explanation without the model: used when AI is off, limited or fails. */
-export function templateCoach(plan: FuelingPlan): CoachMessage {
-  const { carbs, protein, recovery, duringRide } = plan;
-  const dayLabel = DAY_TYPE_LABELS[plan.dayType].toLowerCase();
-  const trained =
-    plan.trainingMinutes > 0 ? `${formatMinutes(plan.trainingMinutes)} of training` : "no training logged";
-
-  const headline =
-    plan.isToday && carbs.remainingG > 0
-      ? `About ${carbs.remainingG} g of carbs still to go today.`
-      : `${carbs.eatenG} g of ${carbs.targetG} g carbs on this ${dayLabel}.`;
-
-  const advice = [
-    `With ${trained}, this is a ${dayLabel}: ${carbs.perKgMin}–${carbs.perKgMax} g of carbs per kg, about ${carbs.minG}–${carbs.maxG} g for you.`,
-    `Protein target is ${protein.targetG} g (${protein.perKg} g/kg), and you've logged ${protein.eatenG} g.`
-  ].join(" ");
-
-  const actions: string[] = [];
-
-  if (recovery) {
-    actions.push(`After a ride like this, have about ${recovery.carbsG} g of carbs and ${recovery.proteinG} g of protein within the first hour.`);
-  }
-
-  if (duringRide) {
-    actions.push(`On rides of ${formatMinutes(duringRide.rideMinutes)}, take in ${duringRide.carbsPerHourMin}–${duringRide.carbsPerHourMax} g of carbs per hour.`);
-  }
-
-  if (plan.weightIsDefault) {
-    actions.push("Set your weight in Settings so these targets fit you.");
-  }
-
-  return { headline, advice, actions: actions.slice(0, MAX_ACTIONS) };
 }
 
 /** The plan alone decides the answer, so it's the cache key. */

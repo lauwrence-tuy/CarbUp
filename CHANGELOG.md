@@ -4,6 +4,47 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.4.0] — AI fueling
+
+### Added
+- Describe a meal (`components/nutrition/describe-meal.tsx`,
+  `/api/ai/parse-meal`): one sentence goes to Claude with structured outputs,
+  comes back as Zod-validated foods (`lib/ai/meal-parser.ts`), is matched
+  against the USDA catalog (`lib/ai/meal-resolver.ts`), and is shown for the
+  user to adjust and confirm before anything is saved.
+- Fueling coach card on the dashboard (`components/carbon/fueling-coach-card.tsx`):
+  carb and protein targets from training time, load and body weight
+  (`lib/fueling.ts`, sports-nutrition g/kg bands), a recovery snack after long
+  or hard rides, and carbs per hour for rides over an hour.
+- "Explain my day" (`/api/ai/fueling-coach`): the server rebuilds the plan,
+  sends Claude only its numbers, and drops any answer that quotes a figure the
+  plan doesn't contain. With no key, past the limits or on a rejected answer,
+  the template explanation (`lib/fueling-coach-template.ts`) is returned.
+- Sample dashboard and landing preview: "Explain my day" shows the template
+  explanation for the sample day, labelled as an example, without calling
+  the API.
+- AI guardrails (`lib/ai/guardrails.ts`, `AiRequest` table): 30-day response
+  cache, 20 live calls per user per hour and 60 per day, and an app-wide
+  monthly spend cap priced from token counts.
+- Meal-parsing eval (`evals/meals.json`, 30 cases) replayed from recorded
+  outputs in CI, plus a live run on main and on demand (`ai-eval.yml`).
+- CI (`ci.yml`): type checks, unit tests, Postgres-backed integration tests
+  and Playwright end-to-end tests. Prisma migrations run on production
+  deploys only. Dependabot skips major npm versions.
+
+### Changed
+- Dashboard Fuel card and Nutrition summary use the fueling plan's carb and
+  protein targets (`getDayMacroTargets`) instead of 52% and 18% of calories;
+  fat stays at 30% of the calorie target.
+- Training-load and calorie-target math moved into tested `lib/` functions.
+
+### Fixed
+- AI meal parsing counted some foods twice (a repeated item, a latte's milk,
+  a burrito's own fillings); exact repeats are dropped and the prompt says a
+  named dish includes its parts (`meal-parse-v2`).
+- Strava sync stays under the API rate limit; food search uses the trigram
+  index.
+
 ## [0.3.0] — The redesign
 
 ### Changed

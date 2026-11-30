@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, InlineLoading, ProgressBar, Tag, Tile } from "@carbon/react";
 import { Sparkles } from "lucide-react";
-import type { CoachMessage } from "@/lib/ai/fueling-coach";
 import { DAY_TYPE_LABELS, formatMinutes, type FuelingPlan } from "@/lib/fueling";
+import { COACH_DISCLAIMER, templateCoach, type CoachMessage } from "@/lib/fueling-coach-template";
 
 type CoachResponse = {
   coach: CoachMessage;
@@ -17,7 +17,7 @@ type CoachResponse = {
 type FuelingCoachCardProps = {
   plan: FuelingPlan;
   dateKey: string;
-  /** Sample mode: show the targets but don't call the coach. */
+  /** Sample mode: "Explain my day" shows the built-in explanation instead of calling Claude. */
   isSample?: boolean;
 };
 
@@ -43,6 +43,16 @@ export function FuelingCoachCard({ plan, dateKey, isSample = false }: FuelingCoa
   const { carbs, protein, recovery, duringRide } = plan;
 
   async function explain() {
+    if (isSample) {
+      setAnswer({
+        coach: templateCoach(plan),
+        source: "template",
+        notice: "Example explanation for the sample day. Connect Strava and Claude explains your own day from your rides and food.",
+        disclaimer: COACH_DISCLAIMER
+      });
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -149,7 +159,7 @@ export function FuelingCoachCard({ plan, dateKey, isSample = false }: FuelingCoa
         </div>
       ) : null}
 
-      {!isSample && !answer ? (
+      {!answer ? (
         <div className="mt-5 flex flex-wrap items-center gap-3">
           {isLoading ? (
             <InlineLoading description="Asking the coach…" />
