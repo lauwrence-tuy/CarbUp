@@ -11,6 +11,44 @@ export default function ChangelogPage() {
       title="What's New"
       description={`You're on version ${APP_VERSION}.`}
     >
+      <InfoBlock title="0.4.0 — AI fueling">
+        <ul className="ml-4 list-disc space-y-1.5">
+          <li>
+            Describe a meal: on Nutrition, type what you ate in one sentence
+            (&ldquo;two eggs, toast and a latte&rdquo;) and CarbUp fills in the
+            foods for you. Check the amounts, then add them to your diary.
+          </li>
+          <li>
+            New Fueling coach on the dashboard: carb and protein targets for
+            each day based on how long and how hard you trained and what you
+            weigh, plus what to eat after a big ride and how many carbs to take
+            per hour on long ones.
+          </li>
+          <li>
+            &ldquo;Explain my day&rdquo; turns those targets into plain advice
+            written by Claude. It only uses your own numbers, and if AI is
+            unavailable you still get the same explanation in plain sentences.
+          </li>
+          <li>
+            The sample dashboard and the home page preview now show an example
+            &ldquo;Explain my day&rdquo; answer, so you can see the coach before
+            connecting Strava.
+          </li>
+          <li>
+            Carb and protein targets now match everywhere: the dashboard Fuel
+            card and the Nutrition summary use the coach&rsquo;s targets.
+          </li>
+          <li>
+            Fixed: describing a meal could count a food twice, like the milk in
+            a latte or the rice inside a burrito.
+          </li>
+          <li>
+            Strava sync no longer runs into Strava&rsquo;s rate limit, and food
+            search is faster.
+          </li>
+        </ul>
+      </InfoBlock>
+
       <InfoBlock title="0.3.0 — The redesign">
         <ul className="ml-4 list-disc space-y-1.5">
           <li>
