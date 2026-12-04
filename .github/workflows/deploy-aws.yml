@@ -1,0 +1,57 @@
+name: Deploy AWS
+
+# Deploys the CarbUpStravaWebhooks stack when main changes code it runs.
+# GitHub signs each run in to AWS with OIDC (no stored keys); the role only
+# trusts this repo's main branch (infra/stacks/github-deploy-stack.ts).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/**
+      - lib/**
+      - prisma/**
+      - package.json
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-aws.yml
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits instead of cancelling one midway.
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy CarbUpStravaWebhooks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the alarm email is set
+        # Without it, a deploy removes the alarm's email subscription.
+        env:
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+        run: |
+          if [ -z "$ALERT_EMAIL" ]; then
+            echo "::error::Set the ALERT_EMAIL repository variable (Settings → Secrets and variables → Actions → Variables)."
+            exit 1
+          fi
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::656089613288:role/carbup-github-deploy
+          aws-region: us-west-2
+      - name: Deploy
+        env:
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+        run: pnpm cdk deploy CarbUpStravaWebhooks --require-approval never --ci -c alertEmail="$ALERT_EMAIL"
