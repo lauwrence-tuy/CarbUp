@@ -8,5 +8,5 @@ import { setupServer } from "msw/node";
 export const server = setupServer();
 
 export function listenForRequests() {
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 }

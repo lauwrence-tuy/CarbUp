@@ -24,6 +24,14 @@ feature work.
   `react-hooks/purity` and `react-hooks/set-state-in-effect` rules are
   warnings for now (6 spots). `tsconfig.json` takes Next 16's `jsx:
   "react-jsx"`.
+- Vitest 3.2 → 5.1 (with `@vitest/coverage-v8`). `poolOptions` is gone, so
+  the integration project runs one file at a time with `maxWorkers: 1`.
+  Coverage on `lib/` reads 93.0% lines / 86.6% branches: v8 coverage now
+  maps branches from the source AST, so branch counts aren't comparable with
+  earlier releases.
+- msw 2 → 3. `onUnhandledRequest` is now `onUnhandledFrame`
+  (`tests/msw/server.ts`); under the old name msw 3 would only have warned
+  about real network requests from tests instead of failing them.
 
 ### Fixed
 - Cleared four `postcss` advisories (2 high, 2 moderate:

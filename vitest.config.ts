@@ -48,9 +48,9 @@ export default defineConfig({
           globalSetup: ["tests/integration/global-setup.ts"],
           setupFiles: ["tests/integration/setup-env.ts", "tests/integration/setup.ts"],
           // One shared database, reset before each test: run files one at a
-          // time, in a single process (project-level fileParallelism is ignored).
+          // time (project-level fileParallelism is ignored).
           pool: "forks",
-          poolOptions: { forks: { singleFork: true } },
+          maxWorkers: 1,
           testTimeout: 20_000,
           hookTimeout: 120_000
         }
