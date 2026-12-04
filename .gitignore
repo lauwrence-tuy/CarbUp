@@ -28,3 +28,6 @@ playwright-report/
 # AWS CDK
 infra/cdk.out/
 infra/cdk.context.json
+
+# Prisma client, generated on install (prisma/schema.prisma)
+lib/generated/

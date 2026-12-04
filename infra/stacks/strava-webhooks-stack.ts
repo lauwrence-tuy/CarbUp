@@ -1,6 +1,4 @@
-import { realpathSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import * as cdk from "aws-cdk-lib";
 import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
@@ -22,9 +20,6 @@ import type { Construct } from "constructs";
 const ROOT = join(__dirname, "..", "..");
 const LAMBDA_DIR = join(ROOT, "infra", "lambda");
 
-/** Prisma's query engine for Lambda's Amazon Linux 2023 on ARM. */
-const PRISMA_ENGINE = "libquery_engine-linux-arm64-openssl-3.0.x.so.node";
-
 /** Worker timeout; the queue's visibility timeout is six times this (AWS's advice). */
 const WORKER_TIMEOUT = cdk.Duration.seconds(30);
 /** Deliveries before a job moves to the dead-letter queue. */
@@ -36,14 +31,6 @@ export type StravaWebhooksStackProps = cdk.StackProps & {
   /** Where the dead-letter alarm emails go. Optional. */
   alertEmail?: string;
 };
-
-/** Folder of the generated Prisma client (pnpm keeps it inside .pnpm). */
-function prismaClientDir() {
-  // Follow pnpm's symlink first: .prisma sits next to the real package.
-  const clientPackage = realpathSync(join(ROOT, "node_modules", "@prisma", "client", "package.json"));
-  const fromClient = createRequire(clientPackage);
-  return dirname(fromClient.resolve(".prisma/client/index.js"));
-}
 
 /**
  * Event-driven Strava ingestion:
@@ -131,20 +118,6 @@ export class StravaWebhooksStack extends cdk.Stack {
     queue.grantSendMessages(ingestFunction);
     readParameters(ingestFunction, ingestParameters);
 
-    const prismaDir = prismaClientDir();
-    // For functions that use the database: Prisma loads its engine and schema
-    // from next to the bundle.
-    const prismaBundling = {
-      ...sharedBundling,
-      commandHooks: {
-        beforeBundling: () => [],
-        beforeInstall: () => [],
-        afterBundling: (_inputDir: string, outputDir: string) => [
-          `cp "${join(prismaDir, PRISMA_ENGINE)}" "${outputDir}/"`,
-          `cp "${join(prismaDir, "schema.prisma")}" "${outputDir}/"`
-        ]
-      }
-    } satisfies nodejs.BundlingOptions;
     const workerParameters = [
       "DATABASE_URL",
       "TOKEN_ENCRYPTION_KEY",
@@ -162,7 +135,7 @@ export class StravaWebhooksStack extends cdk.Stack {
         PARAMETER_NAMES: workerParameters.join(","),
         NODE_OPTIONS: "--enable-source-maps"
       },
-      bundling: prismaBundling,
+      bundling: sharedBundling,
       logGroup: workerLogs
     });
     readParameters(workerFunction, workerParameters);
@@ -198,7 +171,7 @@ export class StravaWebhooksStack extends cdk.Stack {
         PARAMETER_NAMES: workerParameters.join(","),
         NODE_OPTIONS: "--enable-source-maps"
       },
-      bundling: prismaBundling,
+      bundling: sharedBundling,
       logGroup: catchUpLogs
     });
     queue.grantSendMessages(catchUpFunction);
@@ -258,7 +231,7 @@ export class StravaWebhooksStack extends cdk.Stack {
         NODE_OPTIONS: "--enable-source-maps"
       },
       // Bundle the S3 client and presigner instead of relying on the runtime's copy.
-      bundling: { ...prismaBundling, externalModules: [] },
+      bundling: { ...sharedBundling, externalModules: [] },
       logGroup: exportLogs
     });
     exportBucket.grantPut(exportFunction);

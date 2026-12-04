@@ -26,7 +26,8 @@ const eslintConfig = [
       "dist/**",
       "output/**",
       "tmp/**",
-      "next-env.d.ts"
+      "next-env.d.ts",
+      "lib/generated/**"
     ]
   }
 ];

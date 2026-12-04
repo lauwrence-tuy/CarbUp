@@ -1,4 +1,4 @@
-import type { Food, FoodServing } from "@prisma/client";
+import type { Food, FoodServing } from "@/lib/generated/prisma/client";
 import type {
   CatalogFood,
   CatalogServing

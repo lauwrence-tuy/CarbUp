@@ -6,6 +6,19 @@ feature work.
 
 ## [0.6.3] — Upkeep
 
+### Changed
+- Prisma 5.22 → 7.10. The schema uses the new `prisma-client` generator
+  (CommonJS output to `lib/generated/prisma`, gitignored, generated on
+  install) and the CLI reads `prisma.config.ts`, which loads `.env` with
+  `dotenv`. `lib/prisma.ts` connects through `@prisma/adapter-pg` with a
+  5-second connect timeout (Prisma 5's default) and rewrites `sslmode=require`
+  to `verify-full`, which is what `pg` already does, to keep its warning out
+  of the logs (`withExplicitSslMode`, 5 tests).
+- No query engine binary any more: the Lambda bundles are a single
+  `index.js`, and `infra/stacks/strava-webhooks-stack.ts` no longer copies the
+  engine or `schema.prisma`. CI's **AWS stack synth** job now loads every
+  bundle in Node instead of checking for the engine file.
+
 ### Fixed
 - Cleared four `postcss` advisories (2 high, 2 moderate:
   GHSA-qx2v-qp2m-jg93, GHSA-fxqj-rqcc-2cmp and two earlier ones). Next pins
