@@ -24,3 +24,7 @@ playwright-report/
 
 # macOS
 .DS_Store
+
+# AWS CDK
+infra/cdk.out/
+infra/cdk.context.json

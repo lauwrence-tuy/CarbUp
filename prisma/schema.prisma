@@ -1,5 +1,8 @@
 generator client {
   provider = "prisma-client-js"
+  // "native" for this machine and Vercel; the Linux ARM engine is copied into
+  // the Strava webhook worker Lambda (infra/).
+  binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
 }
 
 datasource db {

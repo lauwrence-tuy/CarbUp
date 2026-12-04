@@ -21,6 +21,17 @@ type StravaTokenResponse = {
   scope?: string;
 };
 
+/** A failed Strava API call, keeping the HTTP status for callers to branch on. */
+export class StravaRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = "StravaRequestError";
+  }
+}
+
 type UserTokenFields = {
   id: string;
   accessToken: string;
@@ -50,7 +61,10 @@ async function postTokenRequest(params: Record<string, string>) {
 
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`Strava token request failed: ${response.status} ${body}`);
+    throw new StravaRequestError(
+      `Strava token request failed: ${response.status} ${body}`,
+      response.status
+    );
   }
 
   return (await response.json()) as StravaTokenResponse;

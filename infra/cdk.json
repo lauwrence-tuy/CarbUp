@@ -1,0 +1,10 @@
+{
+  "app": "tsx bin/carbup.ts",
+  "output": "cdk.out",
+  "watch": {
+    "include": ["bin/**", "stacks/**", "lambda/**", "../lib/**"]
+  },
+  "context": {
+    "@aws-cdk/core:checkSecretUsage": true
+  }
+}

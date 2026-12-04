@@ -22,6 +22,7 @@ const eslintConfig = [
       "node_modules/**",
       ".pnpm-store/**",
       "coverage/**",
+      "infra/cdk.out/**",
       "dist/**",
       "output/**",
       "tmp/**",

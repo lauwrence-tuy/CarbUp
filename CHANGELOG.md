@@ -4,6 +4,41 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.5.0] — Automatic Strava updates
+
+### Added
+- Event-driven Strava ingestion on AWS (`infra/`, AWS CDK in TypeScript,
+  stack `CarbUpStravaWebhooks` in us-east-2): API Gateway HTTP API
+  (`GET`/`POST /strava/webhook`, throttled to 10 req/s) → ingest Lambda →
+  SQS → worker Lambda → Postgres, replacing button-only polling.
+- Ingest Lambda (`infra/lambda/strava-webhook-ingest.ts`): answers Strava's
+  subscription handshake, validates events with Zod and checks the
+  subscription ID (`lib/strava-webhook.ts`), and queues a job; replies well
+  inside Strava's 2-second limit.
+- Worker Lambda (`infra/lambda/strava-webhook-worker.ts`,
+  `lib/strava-webhook-worker.ts`): re-reads each activity from Strava and
+  creates, updates or deletes the stored row. Idempotent on the Strava
+  activity ID (duplicate and concurrent deliveries end in one row; a unique
+  violation becomes an update). Unsigned "access revoked" events delete the
+  user only after Strava rejects their token. Reports partial batch failures,
+  so only failed jobs retry; rate limits and Strava 5xx retry.
+- Dead-letter queue after 5 deliveries (14-day retention) and a CloudWatch
+  alarm on its depth that emails through SNS (`-c alertEmail=`). Queues are
+  SQS-encrypted and TLS-only; logs kept 30 days.
+- Lambda settings in SSM Parameter Store under `/carbup/`, loaded at cold
+  start and refreshed every 5 minutes (`infra/lambda/config.ts`); each
+  function's role can read only its own parameter names.
+- `pnpm cdk` script, `infra/README.md` (deploy and Strava subscription
+  steps), and 48 new tests: event parsing, handlers, worker integration tests
+  on Postgres, and CDK assertion tests for the DLQ, retries, IAM and alarm.
+
+### Changed
+- `prisma/schema.prisma` also generates the `linux-arm64-openssl-3.0.x`
+  engine, which is copied into the worker bundle.
+- `lib/strava.ts` throws `StravaRequestError` (with the HTTP status) from
+  token requests; `lib/strava-activities.ts` exports the activity field
+  mapping and change detection for the worker to share.
+
 ## [0.4.1] — Coach on Haiku
 
 ### Changed

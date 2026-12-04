@@ -11,6 +11,26 @@ export default function ChangelogPage() {
       title="What's New"
       description={`You're on version ${APP_VERSION}.`}
     >
+      <InfoBlock title="0.5.0 — Automatic Strava updates">
+        <ul className="ml-4 list-disc space-y-1.5">
+          <li>
+            New rides and runs show up on their own: Strava tells CarbUp as
+            soon as you upload, so there&rsquo;s no need to press Sync.
+          </li>
+          <li>
+            Renaming, editing or deleting an activity on Strava now updates
+            CarbUp too.
+          </li>
+          <li>
+            If you remove CarbUp from your Strava settings, your CarbUp account
+            and data are deleted, just like choosing Disconnect Strava here.
+          </li>
+          <li>
+            The Sync button is still there if you want to catch up by hand.
+          </li>
+        </ul>
+      </InfoBlock>
+
       <InfoBlock title="0.4.1 — Faster coach">
         <ul className="ml-4 list-disc space-y-1.5">
           <li>

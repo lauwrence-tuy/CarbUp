@@ -214,6 +214,22 @@ put them into words.
   same-plan cache, 20 live calls an hour and 60 a day, and the shared monthly
   budget.
 
+## Strava webhooks on AWS
+
+New and changed Strava activities arrive through webhooks instead of waiting
+for **Sync**:
+
+```
+Strava → API Gateway → ingest Lambda → SQS → worker Lambda → Postgres
+                                        └─ 5 failed tries → dead-letter queue → alarm
+```
+
+The ingest Lambda only validates and queues each event. The worker re-reads the
+activity from Strava and creates, updates or deletes the stored copy, keyed on
+the Strava activity ID, so duplicate or out-of-order events are harmless. The
+stack is AWS CDK in TypeScript (`infra/`). Setup, deploys and the Strava
+subscription are covered in [infra/README.md](infra/README.md).
+
 ## Settings
 
 The `/settings` page lets a connected user save:
