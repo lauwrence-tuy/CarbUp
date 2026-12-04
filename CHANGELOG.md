@@ -4,6 +4,14 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.6.3] — Upkeep
+
+### Fixed
+- Cleared four `postcss` advisories (2 high, 2 moderate:
+  GHSA-qx2v-qp2m-jg93, GHSA-fxqj-rqcc-2cmp and two earlier ones). Next pins
+  `postcss@8.4.31`; an `overrides` entry in `pnpm-workspace.yaml` lifts every
+  copy to `^8.5.23`. `pnpm audit --prod` is clean.
+
 ## [0.6.2] — Deploy sign-in fix
 
 ### Fixed
