@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { buildFuelingPlan, type FuelingDayInput } from "@/lib/fueling";
 import {
   coachCacheKey,
   CoachRejectedError,
   findUnsupportedNumbers,
+  getCoachModel,
   planNumbers,
   templateCoach,
   validateCoach,
@@ -114,5 +115,29 @@ describe("coachCacheKey", () => {
     expect(coachCacheKey("m", plan())).toBe(base);
     expect(coachCacheKey("m", plan({ carbsEaten: 200 }))).not.toBe(base);
     expect(coachCacheKey("other", plan())).not.toBe(base);
+  });
+});
+
+describe("getCoachModel", () => {
+  const saved = { coach: process.env.ANTHROPIC_COACH_MODEL, meal: process.env.ANTHROPIC_MODEL };
+
+  afterEach(() => {
+    for (const [key, value] of [["ANTHROPIC_COACH_MODEL", saved.coach], ["ANTHROPIC_MODEL", saved.meal]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it("defaults to Haiku, whatever meal parsing uses", () => {
+    delete process.env.ANTHROPIC_COACH_MODEL;
+    process.env.ANTHROPIC_MODEL = "claude-opus-5-5";
+
+    expect(getCoachModel()).toBe("claude-haiku-5-5");
+  });
+
+  it("reads ANTHROPIC_COACH_MODEL when it is set", () => {
+    process.env.ANTHROPIC_COACH_MODEL = " claude-sonnet-5-5 ";
+
+    expect(getCoachModel()).toBe("claude-sonnet-5-5");
   });
 });
