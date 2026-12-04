@@ -4,6 +4,15 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.6.2] — Deploy sign-in fix
+
+### Fixed
+- The deploy role now trusts GitHub's immutable OIDC subject
+  (`repo:lauwrence-tuy@311897877/CarbUp@1319627124:ref:refs/heads/main`),
+  which this repo uses, instead of the name-only form; the first
+  `deploy-aws.yml` run was refused by STS. `GithubDeployStackProps` takes
+  `subjectPrefix` instead of `repository`.
+
 ## [0.6.1] — AWS deploys from GitHub
 
 ### Changed

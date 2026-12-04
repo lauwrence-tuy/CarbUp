@@ -20,7 +20,8 @@ new StravaWebhooksStack(app, "CarbUpStravaWebhooks", {
 // Deployed from a laptop only; the deploy workflow deploys CarbUpStravaWebhooks.
 new GithubDeployStack(app, "CarbUpGithubDeploy", {
   env,
-  repository: "lauwrence-tuy/CarbUp",
+  // GitHub immutable subject: owner and repo with their numeric IDs.
+  subjectPrefix: "repo:lauwrence-tuy@311897877/CarbUp@1319627124",
   branch: "main",
   tags: { project: "carbup" }
 });

@@ -14,8 +14,14 @@ import type { Construct } from "constructs";
 export const GITHUB_OIDC_URL = "https://token.actions.githubusercontent.com";
 
 export type GithubDeployStackProps = cdk.StackProps & {
-  /** "owner/name" */
-  repository: string;
+  /**
+   * The start of the token's `sub` claim for the repository. This repo uses
+   * GitHub's immutable subjects, which name the owner and repo with their
+   * numeric IDs ("repo:owner@123/name@456"), so a deleted-and-recreated repo
+   * with the same name can't deploy. See
+   * `gh api repos/OWNER/REPO/actions/oidc/customization/sub`.
+   */
+  subjectPrefix: string;
   branch: string;
 };
 
@@ -30,12 +36,12 @@ export class GithubDeployStack extends cdk.Stack {
 
     const role = new iam.Role(this, "DeployRole", {
       roleName: "carbup-github-deploy",
-      description: `GitHub Actions deploys for ${props.repository} (${props.branch} only)`,
+      description: `GitHub Actions deploys (${props.branch} branch only)`,
       maxSessionDuration: cdk.Duration.hours(1),
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": `repo:${props.repository}:ref:refs/heads/${props.branch}`
+          "token.actions.githubusercontent.com:sub": `${props.subjectPrefix}:ref:refs/heads/${props.branch}`
         }
       })
     });
