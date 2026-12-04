@@ -4,11 +4,21 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { formatMinutes, type FuelingPlan } from "@/lib/fueling";
 import { COACH_DISCLAIMER, MAX_ACTIONS, templateCoach } from "@/lib/fueling-coach-template";
-import { getAiModel } from "./meal-parser";
 import type { TokenUsage } from "./pricing";
 
 /** Bump when the prompt or schema changes, so old cache entries stop matching. */
 export const FUELING_COACH_VERSION = "fuel-coach-v1";
+
+/**
+ * The coach only explains numbers lib/fueling already worked out, and the
+ * number guard rejects anything else, so the smallest model is enough.
+ */
+export const DEFAULT_COACH_MODEL = "claude-haiku-5-5";
+
+/** The coach's model, set apart from meal parsing's ANTHROPIC_MODEL. */
+export function getCoachModel() {
+  return process.env.ANTHROPIC_COACH_MODEL?.trim() || DEFAULT_COACH_MODEL;
+}
 
 
 const MAX_HEADLINE_LENGTH = 120;
@@ -178,7 +188,7 @@ export async function explainFuelingPlan(
   options: { client?: Anthropic; model?: string } = {}
 ): Promise<CoachResult> {
   const client = options.client ?? new Anthropic();
-  const model = options.model ?? getAiModel();
+  const model = options.model ?? getCoachModel();
   const fallbacks = supportsFallbacks(model);
 
   const response = await client.beta.messages.parse({

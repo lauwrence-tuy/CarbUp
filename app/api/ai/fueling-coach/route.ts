@@ -8,6 +8,7 @@ import {
   CoachRejectedError,
   coachSchema,
   explainFuelingPlan,
+  getCoachModel,
   templateCoach,
   type CoachMessage
 } from "@/lib/ai/fueling-coach";
@@ -16,7 +17,7 @@ import {
   findCachedOutput,
   recordAiRequest
 } from "@/lib/ai/guardrails";
-import { getAiModel, isAiConfigured } from "@/lib/ai/meal-parser";
+import { isAiConfigured } from "@/lib/ai/meal-parser";
 import { buildFuelingPlan, type FuelingPlan } from "@/lib/fueling";
 import { loadFuelingDay } from "@/lib/fueling-day";
 import { getCurrentUserId } from "@/lib/session";
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
     return template();
   }
 
-  const model = getAiModel();
+  const model = getCoachModel();
   const inputHash = coachCacheKey(model, plan);
   const hit = await findCachedOutput(KIND, inputHash);
 

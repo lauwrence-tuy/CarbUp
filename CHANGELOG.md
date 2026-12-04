@@ -4,6 +4,16 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.4.1] — Coach on Haiku
+
+### Changed
+- The fueling coach has its own model setting, `ANTHROPIC_COACH_MODEL`
+  (`getCoachModel` in `lib/ai/fueling-coach.ts`), defaulting to
+  `claude-haiku-5-5`. Meal logging keeps `ANTHROPIC_MODEL`, so it can use a
+  stronger model while the coach, which only explains numbers `lib/fueling.ts`
+  already worked out, stays on the cheapest one. The cache key includes the
+  model, so earlier answers from another model are not reused.
+
 ## [0.4.0] — AI fueling
 
 ### Added

@@ -11,6 +11,15 @@ export default function ChangelogPage() {
       title="What's New"
       description={`You're on version ${APP_VERSION}.`}
     >
+      <InfoBlock title="0.4.1 — Faster coach">
+        <ul className="ml-4 list-disc space-y-1.5">
+          <li>
+            &ldquo;Explain my day&rdquo; now uses a faster, lighter Claude
+            model, so the coach&rsquo;s explanation comes back sooner.
+          </li>
+        </ul>
+      </InfoBlock>
+
       <InfoBlock title="0.4.0 — AI fueling">
         <ul className="ml-4 list-disc space-y-1.5">
           <li>
