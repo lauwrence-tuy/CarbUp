@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 
-type StravaActivity = {
+export type StravaActivity = {
   id: number;
   name: string;
   type?: string;
@@ -75,7 +75,7 @@ async function getSyncStart(userId: string) {
   return Math.max(windowStart, Math.min(overlapStart, resumeStart));
 }
 
-type StoredActivity = {
+export type StoredActivity = {
   stravaActivityId: string;
   name: string;
   type: string;
@@ -86,7 +86,7 @@ type StoredActivity = {
   sufferScore: number | null;
 };
 
-function toActivityFields(activity: StravaActivity) {
+export function toActivityFields(activity: StravaActivity) {
   return {
     name: activity.name,
     type: activity.sport_type ?? activity.type ?? "Activity",
@@ -104,7 +104,7 @@ function toActivityFields(activity: StravaActivity) {
  * calories / sufferScore are only written when Strava returned a value, so a
  * summary-only record never blanks out data an earlier detailed sync stored.
  */
-function getChangedFields(
+export function getChangedFields(
   stored: StoredActivity,
   next: ReturnType<typeof toActivityFields>
 ) {

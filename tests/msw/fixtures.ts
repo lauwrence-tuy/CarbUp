@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 export const STRAVA = {
   token: "https://www.strava.com/oauth/token",
   deauthorize: "https://www.strava.com/oauth/deauthorize",
+  athlete: "https://www.strava.com/api/v3/athlete",
   activities: "https://www.strava.com/api/v3/athlete/activities",
   activity: "https://www.strava.com/api/v3/activities/:id",
   streams: "https://www.strava.com/api/v3/activities/:id/streams"
