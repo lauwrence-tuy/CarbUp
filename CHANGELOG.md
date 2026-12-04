@@ -37,7 +37,12 @@ feature work.
 - Cleared four `postcss` advisories (2 high, 2 moderate:
   GHSA-qx2v-qp2m-jg93, GHSA-fxqj-rqcc-2cmp and two earlier ones). Next pins
   `postcss@8.4.31`; an `overrides` entry in `pnpm-workspace.yaml` lifts every
-  copy to `^8.5.23`. `pnpm audit --prod` is clean.
+  copy to `^8.5.23`.
+- The Prisma 7 CLI brought in `cross-spawn` 7.0.6 (1 critical, 1 high,
+  Windows-only) and `effect` 3.20.0 (1 high, ReDoS); Tailwind 3 brings
+  `postcss-selector-parser` <6.1.5 (moderate). Overrides lift them to
+  `^7.1.0`, `^3.22.1` and `^6.1.5`. `pnpm audit` is clean, dev dependencies
+  included.
 
 ## [0.6.2] — Deploy sign-in fix
 

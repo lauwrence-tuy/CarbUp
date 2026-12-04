@@ -35,3 +35,10 @@ overrides:
   # Next pins postcss 8.4.31, which has open advisories (sourceMappingURL file
   # reads, </style> escaping). Lift every copy to a patched 8.5.x.
   postcss: ^8.5.23
+  # Pulled in by the Prisma 7 CLI (tooling only, not the app runtime):
+  # cross-spawn <7.1.0 has Windows command and argument injection, and
+  # effect <=3.22.0 a ReDoS in Schema.TemplateLiteral.
+  cross-spawn: ^7.1.0
+  effect: ^3.22.1
+  # Tailwind 3 build tooling: quadratic-time selector parsing.
+  postcss-selector-parser: ^6.1.5
