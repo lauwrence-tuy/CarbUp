@@ -4,6 +4,7 @@ import { saveUserSettings } from "./actions";
 import { SettingsForm } from "@/components/settings/settings-form";
 import { redirect } from "next/navigation";
 import { SettingsShell } from "@/components/settings/settings-shell";
+import { isExportConfigured } from "@/lib/export-token";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export default async function SettingsPage() {
         action={saveUserSettings}
         initialSettings={user ?? defaultSettings}
         isStravaConnected={Boolean(user)}
+        isExportEnabled={isExportConfigured()}
       />
     </SettingsShell>
   );
