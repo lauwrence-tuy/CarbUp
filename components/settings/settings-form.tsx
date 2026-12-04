@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Download,
   Flame,
   LogOut,
   Mail,
@@ -38,7 +39,14 @@ type SettingsFormProps = {
     units: string;
   };
   isStravaConnected: boolean;
+  /** Show the CSV export links (only when the export service is configured). */
+  isExportEnabled?: boolean;
 };
+
+const exportLinks = [
+  { kind: "activities", label: "Activities" },
+  { kind: "food-log", label: "Food log" }
+];
 
 const appVersion = APP_VERSION;
 
@@ -303,7 +311,8 @@ function getGoalDescription(weeklyKg: number, units: string) {
 export function SettingsForm({
   action,
   initialSettings,
-  isStravaConnected
+  isStravaConnected,
+  isExportEnabled = false
 }: SettingsFormProps) {
   const initialGoal = goals.some((goal) => goal.value === initialSettings.goalType)
     ? (initialSettings.goalType as GoalType)
@@ -549,6 +558,34 @@ export function SettingsForm({
                 </a>
               )}
             </div>
+
+            {isExportEnabled ? (
+              <div className="rounded-[18px] border border-white/[0.05] bg-black/30 p-4">
+                <div className="flex items-center gap-3">
+                  <Download className="size-5 text-cds-interactive" aria-hidden="true" />
+                  <div>
+                    <p className="text-base font-bold text-white">Export your data</p>
+                    <p className="text-sm text-cds-text-secondary">
+                      Download a spreadsheet (CSV) of everything CarbUp has stored
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  {exportLinks.map((item) => (
+                    // Plain <a>: the route redirects to a file download, which a
+                    // Next <Link> would try to fetch as a page.
+                    <a
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/10 px-4 text-sm font-bold text-white transition hover:bg-cds-layer-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cds-focus"
+                      href={`/api/export?kind=${item.kind}`}
+                      key={item.kind}
+                    >
+                      <Download className="size-4" aria-hidden="true" />
+                      {item.label}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="flex min-h-16 items-center justify-between gap-4 rounded-[18px] border border-white/[0.05] bg-black/30 px-4 py-3 opacity-70">
               <div className="flex items-center gap-3">

@@ -10,7 +10,10 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
 import * as nodejs from "aws-cdk-lib/aws-lambda-nodejs";
+import * as scheduler from "aws-cdk-lib/aws-scheduler";
+import * as schedulerTargets from "aws-cdk-lib/aws-scheduler-targets";
 import * as logs from "aws-cdk-lib/aws-logs";
+import * as s3 from "aws-cdk-lib/aws-s3";
 import * as sns from "aws-cdk-lib/aws-sns";
 import * as subscriptions from "aws-cdk-lib/aws-sns-subscriptions";
 import * as sqs from "aws-cdk-lib/aws-sqs";
@@ -129,6 +132,19 @@ export class StravaWebhooksStack extends cdk.Stack {
     readParameters(ingestFunction, ingestParameters);
 
     const prismaDir = prismaClientDir();
+    // For functions that use the database: Prisma loads its engine and schema
+    // from next to the bundle.
+    const prismaBundling = {
+      ...sharedBundling,
+      commandHooks: {
+        beforeBundling: () => [],
+        beforeInstall: () => [],
+        afterBundling: (_inputDir: string, outputDir: string) => [
+          `cp "${join(prismaDir, PRISMA_ENGINE)}" "${outputDir}/"`,
+          `cp "${join(prismaDir, "schema.prisma")}" "${outputDir}/"`
+        ]
+      }
+    } satisfies nodejs.BundlingOptions;
     const workerParameters = [
       "DATABASE_URL",
       "TOKEN_ENCRYPTION_KEY",
@@ -146,18 +162,7 @@ export class StravaWebhooksStack extends cdk.Stack {
         PARAMETER_NAMES: workerParameters.join(","),
         NODE_OPTIONS: "--enable-source-maps"
       },
-      bundling: {
-        ...sharedBundling,
-        commandHooks: {
-          beforeBundling: () => [],
-          beforeInstall: () => [],
-          // Prisma loads its engine and schema from next to the bundle.
-          afterBundling: (_inputDir: string, outputDir: string) => [
-            `cp "${join(prismaDir, PRISMA_ENGINE)}" "${outputDir}/"`,
-            `cp "${join(prismaDir, "schema.prisma")}" "${outputDir}/"`
-          ]
-        }
-      },
+      bundling: prismaBundling,
       logGroup: workerLogs
     });
     readParameters(workerFunction, workerParameters);
@@ -173,15 +178,98 @@ export class StravaWebhooksStack extends cdk.Stack {
       })
     );
 
+    // --- Nightly catch-up --------------------------------------------------
+    // Strava gives up on a webhook after three failed deliveries. Each night
+    // this compares recent activities with what's stored and queues worker
+    // jobs for anything missed.
+    const catchUpLogs = new logs.LogGroup(this, "CatchUpLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+    const catchUpFunction = new nodejs.NodejsFunction(this, "CatchUpFunction", {
+      ...sharedFunctionProps,
+      description: "Nightly: queues Strava activities whose webhook was missed",
+      entry: join(LAMBDA_DIR, "strava-catch-up.ts"),
+      memorySize: 512,
+      timeout: cdk.Duration.minutes(2),
+      environment: {
+        QUEUE_URL: queue.queueUrl,
+        PARAMETER_PREFIX: parameterPrefix,
+        PARAMETER_NAMES: workerParameters.join(","),
+        NODE_OPTIONS: "--enable-source-maps"
+      },
+      bundling: prismaBundling,
+      logGroup: catchUpLogs
+    });
+    queue.grantSendMessages(catchUpFunction);
+    readParameters(catchUpFunction, workerParameters);
+
+    new scheduler.Schedule(this, "NightlyCatchUp", {
+      description: "Runs the Strava catch-up every night at 3:00 Pacific",
+      schedule: scheduler.ScheduleExpression.cron({
+        minute: "0",
+        hour: "3",
+        timeZone: cdk.TimeZone.AMERICA_LOS_ANGELES
+      }),
+      target: new schedulerTargets.LambdaInvoke(catchUpFunction, {
+        retryAttempts: 2,
+        maxEventAge: cdk.Duration.hours(1)
+      })
+    });
+
     // --- HTTP endpoint ----------------------------------------------------
     const api = new apigwv2.HttpApi(this, "StravaWebhookApi", {
-      description: "Strava webhook callback for CarbUp"
+      description: "Strava webhook callback and data export for CarbUp"
     });
     const integration = new HttpLambdaIntegration("IngestIntegration", ingestFunction);
     api.addRoutes({
       path: "/strava/webhook",
       methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST],
       integration
+    });
+
+    // --- Data export ------------------------------------------------------
+    // Settings → Export sends the browser here with a one-minute token signed
+    // by the website. The function writes the CSV to S3 and redirects to a
+    // 15-minute download link; the bucket deletes every file after a day.
+    const exportBucket = new s3.Bucket(this, "ExportBucket", {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      lifecycleRules: [{ expiration: cdk.Duration.days(1) }],
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true
+    });
+    const exportParameters = ["DATABASE_URL", "EXPORT_SIGNING_SECRET"];
+    const exportLogs = new logs.LogGroup(this, "ExportLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+    const exportFunction = new nodejs.NodejsFunction(this, "ExportFunction", {
+      ...sharedFunctionProps,
+      description: "Writes a user's CSV export to S3 and redirects to a download link",
+      entry: join(LAMBDA_DIR, "data-export.ts"),
+      memorySize: 512,
+      timeout: cdk.Duration.seconds(30),
+      environment: {
+        EXPORT_BUCKET: exportBucket.bucketName,
+        PARAMETER_PREFIX: parameterPrefix,
+        PARAMETER_NAMES: exportParameters.join(","),
+        NODE_OPTIONS: "--enable-source-maps"
+      },
+      // Bundle the S3 client and presigner instead of relying on the runtime's copy.
+      bundling: { ...prismaBundling, externalModules: [] },
+      logGroup: exportLogs
+    });
+    exportBucket.grantPut(exportFunction);
+    // Presigned links are signed with the function's role, so it needs read access.
+    exportBucket.grantRead(exportFunction);
+    readParameters(exportFunction, exportParameters);
+
+    api.addRoutes({
+      path: "/export",
+      methods: [apigwv2.HttpMethod.GET],
+      integration: new HttpLambdaIntegration("ExportIntegration", exportFunction)
     });
 
     // Strava sends a handful of events a day; anything far above that is noise.
@@ -210,14 +298,34 @@ export class StravaWebhooksStack extends cdk.Stack {
     });
     dlqAlarm.addAlarmAction(new cloudwatchActions.SnsAction(alarmTopic));
 
+    const catchUpAlarm = new cloudwatch.Alarm(this, "CatchUpFailedAlarm", {
+      alarmDescription:
+        "The nightly Strava catch-up failed for at least one user. Check the catch-up logs.",
+      metric: catchUpFunction.metricErrors({
+        period: cdk.Duration.hours(1),
+        statistic: cloudwatch.Stats.SUM
+      }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING
+    });
+    catchUpAlarm.addAlarmAction(new cloudwatchActions.SnsAction(alarmTopic));
+
     // --- Outputs ----------------------------------------------------------
     new cdk.CfnOutput(this, "WebhookUrl", {
       description: "Callback URL to register with Strava",
       value: `${api.apiEndpoint}/strava/webhook`
     });
+    new cdk.CfnOutput(this, "ExportUrl", {
+      description: "EXPORT_API_URL for Vercel",
+      value: `${api.apiEndpoint}/export`
+    });
     new cdk.CfnOutput(this, "QueueName", { value: queue.queueName });
     new cdk.CfnOutput(this, "IngestLogGroup", { value: ingestLogs.logGroupName });
     new cdk.CfnOutput(this, "WorkerLogGroup", { value: workerLogs.logGroupName });
+    new cdk.CfnOutput(this, "CatchUpLogGroup", { value: catchUpLogs.logGroupName });
+    new cdk.CfnOutput(this, "ExportLogGroup", { value: exportLogs.logGroupName });
     new cdk.CfnOutput(this, "DeadLetterQueueName", { value: deadLetterQueue.queueName });
   }
 }

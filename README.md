@@ -226,8 +226,12 @@ Strava → API Gateway → ingest Lambda → SQS → worker Lambda → Postgres
 
 The ingest Lambda only validates and queues each event. The worker re-reads the
 activity from Strava and creates, updates or deletes the stored copy, keyed on
-the Strava activity ID, so duplicate or out-of-order events are harmless. The
-stack is AWS CDK in TypeScript (`infra/`). Setup, deploys and the Strava
+the Strava activity ID, so duplicate or out-of-order events are harmless. A
+nightly catch-up job re-checks the last 3 days of each user's activities and
+queues anything a webhook missed. The same stack serves **Export your data**
+on Settings: the website signs a one-minute token, and a Lambda writes the
+user's activities or food log as CSV to a private S3 bucket and hands back a
+15-minute download link. The stack is AWS CDK in TypeScript (`infra/`). Setup, deploys and the Strava
 subscription are covered in [infra/README.md](infra/README.md).
 
 ## Settings

@@ -4,6 +4,50 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.6.0] — Nightly catch-up and data export
+
+### Added
+- Nightly Strava catch-up (`infra/lambda/strava-catch-up.ts`,
+  `lib/strava-catch-up.ts`): an EventBridge Scheduler schedule runs it at
+  03:00 America/Los_Angeles (2 retries, 1-hour max event age). For each
+  connected user it lists the last 3 days of activities
+  (`findActivitiesToReconcile`) and sends a worker job to the existing queue
+  for any that are missing, changed, missing calories, or stored but gone
+  from Strava. Capped at 60 jobs a run, stops on HTTP 429, and queues a
+  deauthorize job when a user's token is revoked (the worker confirms it
+  before deleting). Jobs go out with `SendMessageBatch` in groups of 10.
+  A second CloudWatch alarm emails when a run fails.
+- CSV export via S3. `GET /api/export?kind=activities|food-log`
+  (`app/api/export/route.ts`) signs a 60-second HMAC-SHA256 token for the
+  signed-in user and file (`lib/export-token.ts`) and redirects (303) to
+  `GET /export` on the AWS HTTP API. The export Lambda
+  (`infra/lambda/data-export.ts`) checks the token, builds the CSV
+  (`lib/data-export.ts`: CRLF, RFC 4180 quoting, formula-injection guard,
+  macros rounded to 0.1), writes it under
+  `exports/{userId}/{uuid}/` in a private, SSE-S3, TLS-only bucket that
+  expires objects after 1 day, and redirects to a presigned URL valid for
+  15 minutes.
+- Settings shows an "Export your data" section when `EXPORT_API_URL` and
+  `EXPORT_SIGNING_SECRET` are set (`isExportConfigured`). New SSM parameter
+  `/carbup/EXPORT_SIGNING_SECRET`; stack outputs `ExportUrl`,
+  `CatchUpLogGroup`, `ExportLogGroup`.
+- CI job "AWS stack synth": runs `pnpm cdk synth` with no AWS credentials
+  on every PR and fails if a Prisma-using Lambda bundle lacks the
+  linux-arm64 query engine.
+- Tests: catch-up unit and integration tests, export token, CSV and route
+  tests, handler tests for catch-up, `sendJobs` and export, and CDK
+  assertions for the schedule, alarm, bucket and `/export` route.
+
+### Changed
+- The stack shares one Prisma bundling config across the worker, catch-up
+  and export functions. `@aws-sdk/client-s3` and
+  `@aws-sdk/s3-request-presigner` added as dev dependencies (bundled into the
+  export Lambda).
+- `infra/README.md` covers the catch-up, exports, the new secret, Vercel's
+  `EXPORT_*` variables and the options for deploying from CI.
+- Dependency updates from Dependabot: GitHub Actions group (checkout v7,
+  pnpm/action-setup v6 and others) and 18 npm minor and patch updates.
+
 ## [0.5.0] — Automatic Strava updates
 
 ### Added

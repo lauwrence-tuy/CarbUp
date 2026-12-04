@@ -1,4 +1,4 @@
-# CarbUp on AWS: Strava webhooks
+# CarbUp on AWS: Strava webhooks, nightly catch-up and exports
 
 Strava tells CarbUp when an activity is created, changed or deleted, or when
 an athlete revokes access. Those events flow through AWS instead of waiting
@@ -26,6 +26,20 @@ Strava ──POST──▶ API Gateway (HTTP API) ──▶ ingest Lambda ──
 - **Retries**: a failed job is retried (only that job, not its whole batch)
   every 3 minutes. After 5 tries it moves to the dead-letter queue, which
   raises an alarm.
+- **Nightly catch-up** (`lambda/strava-catch-up.ts`, logic in
+  `lib/strava-catch-up.ts`): EventBridge Scheduler runs it at 3 a.m. Pacific.
+  For each connected user it lists the last 3 days of Strava activities and
+  queues a worker job for anything missing, changed, missing calories, or
+  deleted on Strava, so a webhook Strava never delivered is fixed by morning.
+  It queues at most 60 jobs a run, stops early if Strava rate-limits it, and
+  queues a revoke check for users whose token no longer works. A failed run
+  raises a second alarm.
+- **Data export** (`lambda/data-export.ts`, CSVs built by `lib/data-export.ts`):
+  Settings → **Export your data** goes to `/api/export` on the website, which
+  signs a one-minute token for that user and file (`lib/export-token.ts`) and
+  redirects to `GET /export` here. The Lambda checks the token, writes the CSV
+  to a private S3 bucket and redirects to a download link that works for
+  15 minutes. The bucket deletes files after a day.
 - **Settings** live in SSM Parameter Store under `/carbup/`. Each function may
   read only the parameters it needs.
 
@@ -55,7 +69,7 @@ history. `DATABASE_URL` is Neon's **pooled** production URL (host contains
 back during the handshake.
 
 ```bash
-for name in DATABASE_URL TOKEN_ENCRYPTION_KEY STRAVA_CLIENT_SECRET STRAVA_VERIFY_TOKEN; do
+for name in DATABASE_URL TOKEN_ENCRYPTION_KEY STRAVA_CLIENT_SECRET STRAVA_VERIFY_TOKEN EXPORT_SIGNING_SECRET; do
   read -rs "value?$name: " && echo
   aws ssm put-parameter --name "/carbup/$name" --type SecureString --value "$value" --overwrite
 done
@@ -67,6 +81,13 @@ aws ssm put-parameter --name /carbup/STRAVA_CLIENT_ID --type String --value "<yo
 
 `TOKEN_ENCRYPTION_KEY` and the Strava values must match the ones in Vercel's
 Production settings: the worker decrypts the tokens the website stored.
+`EXPORT_SIGNING_SECRET` is another long random string, and it must match
+Vercel's too: the website signs export tokens with it and the export Lambda
+checks them. One way to make one without it showing on screen:
+
+```bash
+openssl rand -base64 48 | tr -d '\n' | pbcopy
+```
 
 ### 3. Deploy
 
@@ -86,6 +107,14 @@ pnpm cdk deploy
 
 The output `WebhookUrl` is the callback to give Strava. AWS emails you a link
 to confirm the alarm subscription. Click it, or the alarm emails won't arrive.
+
+To turn on exports, add two Production environment variables in Vercel and
+redeploy the website:
+
+- `EXPORT_API_URL`: the `ExportUrl` output
+- `EXPORT_SIGNING_SECRET`: the same value you stored in Parameter Store
+
+Until both are set, Settings doesn't show the export links.
 
 ### 4. Subscribe to Strava's webhooks
 
@@ -113,7 +142,8 @@ aws ssm put-parameter --name /carbup/STRAVA_SUBSCRIPTION_ID --type String --valu
 |---|---|
 | See what a change would do | `pnpm cdk diff` |
 | Deploy | `pnpm cdk deploy` |
-| Worker logs | `aws logs tail <WorkerLogGroup output> --follow` (ingest: `IngestLogGroup`) |
+| Worker logs | `aws logs tail <WorkerLogGroup output> --follow` (also `IngestLogGroup`, `CatchUpLogGroup`, `ExportLogGroup`) |
+| Run the catch-up now | `aws lambda invoke --function-name <CatchUpFunction name> /dev/stdout` |
 | Messages in the dead-letter queue | `aws sqs get-queue-attributes --queue-url <url> --attribute-names ApproximateNumberOfMessages` |
 | Retry dead-lettered events | `aws sqs start-message-move-task --source-arn <dead-letter queue ARN>` |
 | Strava subscription | `curl -G https://www.strava.com/api/v3/push_subscriptions -d client_id=… -d client_secret=…` |
@@ -127,6 +157,17 @@ aws ssm put-parameter --name /carbup/STRAVA_SUBSCRIPTION_ID --type String --valu
   Strava's shared rate limit (100 requests per 15 minutes) and Neon's
   connection limits.
 - The **Sync** button in the app still works as a manual catch-up.
+- Every bundle that uses Prisma (worker, catch-up, export) carries the engine.
+  CI's **AWS stack synth** job builds the template and bundles on each PR with
+  no AWS credentials and fails if a Prisma bundle is missing its engine.
 - This account was made with AWS's newer sign-up, whose built-in policies
   block creating an IAM OIDC provider. So GitHub Actions can't deploy with
-  OIDC yet, and deploys run from a signed-in laptop for now.
+  OIDC yet, and deploys run from a signed-in laptop for now. Ways forward:
+  1. **Keep deploying by hand** (today). CI still catches broken stacks.
+  2. **A standalone AWS account** (classic sign-up, outside AWS's managed
+     organization), where GitHub's OIDC provider can be created. CI then
+     assumes a deploy role limited to this repo's `main` branch, with no stored
+     keys.
+  3. **Access keys stored in GitHub secrets.** Works in this account, but they
+     are long-lived and have to be rotated by hand, so it's the least safe
+     option.

@@ -11,6 +11,22 @@ export default function ChangelogPage() {
       title="What's New"
       description={`You're on version ${APP_VERSION}.`}
     >
+      <InfoBlock title="0.6.0 — Nightly catch-up and data export">
+        <ul className="ml-4 list-disc space-y-1.5">
+          <li>
+            Every night CarbUp double-checks your last three days on Strava and
+            fills in anything that didn&rsquo;t come through, so a missed
+            update is fixed by morning.
+          </li>
+          <li>
+            Export your data: in Settings you can download your activities or
+            your food log as a spreadsheet (CSV) file. The download link works
+            for 15 minutes, and the file is deleted from our storage after a
+            day.
+          </li>
+        </ul>
+      </InfoBlock>
+
       <InfoBlock title="0.5.0 — Automatic Strava updates">
         <ul className="ml-4 list-disc space-y-1.5">
           <li>

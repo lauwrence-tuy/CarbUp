@@ -1,7 +1,10 @@
 import type { APIGatewayProxyEventV2, SQSEvent, SQSRecord } from "aws-lambda";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createExportToken } from "@/lib/export-token";
 import type { WebhookJob } from "@/lib/strava-webhook";
 import { loadParameters, resetParameterCache } from "./config";
+import { createExportHandler } from "./data-export";
+import { createCatchUpHandler, sendJobs } from "./strava-catch-up";
 import { createIngestHandler } from "./strava-webhook-ingest";
 import { createWorkerHandler } from "./strava-webhook-worker";
 
@@ -184,5 +187,124 @@ describe("loadParameters", () => {
 
     await loadParameters(read, 6 * 60 * 1000);
     expect(read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("catch-up handler", () => {
+  const summary = {
+    users: 2,
+    usersChecked: 2,
+    activitiesSeen: 5,
+    queued: 1,
+    revoked: 0,
+    failed: 0,
+    rateLimited: false,
+    capped: false
+  };
+
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("runs the catch-up with the queue and returns its summary", async () => {
+    const enqueue = vi.fn(async () => {});
+    const run = vi.fn(async (send: (jobs: WebhookJob[]) => Promise<void>) => {
+      await send([{ kind: "activity", activityId: "1", athleteId: "2", eventTime: 0 }]);
+      return summary;
+    });
+    const handler = createCatchUpHandler({ loadParameters: async () => ({}), run, enqueue });
+
+    expect(await handler()).toEqual(summary);
+    expect(enqueue).toHaveBeenCalledOnce();
+  });
+
+  it("fails (so the error alarm fires) when a user could not be checked", async () => {
+    const handler = createCatchUpHandler({
+      loadParameters: async () => ({}),
+      run: async () => ({ ...summary, failed: 1 }),
+      enqueue: async () => {}
+    });
+
+    await expect(handler()).rejects.toThrow("could not check 1 of 2 users");
+  });
+
+  it("treats a rate-limited night as normal", async () => {
+    const handler = createCatchUpHandler({
+      loadParameters: async () => ({}),
+      run: async () => ({ ...summary, rateLimited: true }),
+      enqueue: async () => {}
+    });
+
+    await expect(handler()).resolves.toMatchObject({ rateLimited: true });
+  });
+});
+
+describe("sendJobs", () => {
+  const job = (id: number): WebhookJob => ({ kind: "activity", activityId: String(id), athleteId: "2", eventTime: 0 });
+
+  it("sends jobs in batches of ten", async () => {
+    const send = vi.fn<(command: unknown) => Promise<{ Failed: unknown[] }>>(async () => ({ Failed: [] }));
+
+    await sendJobs(Array.from({ length: 23 }, (_, i) => job(i)), { send } as never);
+
+    const sizes = send.mock.calls.map(([command]) => (command as { input: { Entries: unknown[] } }).input.Entries.length);
+    expect(sizes).toEqual([10, 10, 3]);
+  });
+
+  it("throws when SQS rejects part of a batch", async () => {
+    const send = vi.fn<(command: unknown) => Promise<{ Failed: unknown[] }>>(async () => ({ Failed: [{ Id: "0" }] }));
+
+    await expect(sendJobs([job(1)], { send } as never)).rejects.toThrow("Could not queue 1 of 1");
+  });
+});
+
+describe("export handler", () => {
+  const SECRET = "export-secret";
+
+  beforeEach(() => {
+    vi.stubEnv("EXPORT_SIGNING_SECRET", SECRET);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  function exportEvent(token?: string) {
+    return { queryStringParameters: token ? { token } : undefined } as unknown as APIGatewayProxyEventV2;
+  }
+
+  it("builds the user's CSV, uploads it and redirects to the download link", async () => {
+    const buildCsv = vi.fn(async () => ({ csv: "a,b\r\n", fileName: "carbup-activities-2026-12-04.csv" }));
+    const upload = vi.fn(async () => "https://bucket.s3.amazonaws.com/signed");
+    const handler = createExportHandler({ loadParameters: async () => ({}), buildCsv, upload });
+
+    const response = await handler(exportEvent(createExportToken("user_1", "activities", SECRET)));
+
+    expect(response.statusCode).toBe(302);
+    expect(response.headers?.location).toBe("https://bucket.s3.amazonaws.com/signed");
+    expect(buildCsv).toHaveBeenCalledWith("user_1", "activities");
+    const [key, csv, fileName] = upload.mock.calls[0] as unknown as [string, string, string];
+    expect(key).toMatch(/^exports\/user_1\/[0-9a-f-]{36}\/carbup-activities-2026-12-04\.csv$/);
+    expect(csv).toBe("a,b\r\n");
+    expect(fileName).toBe("carbup-activities-2026-12-04.csv");
+  });
+
+  it("refuses missing, forged and expired tokens without touching data", async () => {
+    const buildCsv = vi.fn();
+    const handler = createExportHandler({ loadParameters: async () => ({}), buildCsv, upload: vi.fn() });
+
+    expect((await handler(exportEvent())).statusCode).toBe(403);
+    expect((await handler(exportEvent(createExportToken("user_1", "activities", "wrong")))).statusCode).toBe(403);
+    expect(
+      (await handler(exportEvent(createExportToken("user_1", "activities", SECRET, Date.now() - 5 * 60 * 1000))))
+        .statusCode
+    ).toBe(403);
+    expect(buildCsv).not.toHaveBeenCalled();
   });
 });

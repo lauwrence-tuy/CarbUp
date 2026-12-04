@@ -34,11 +34,29 @@ describe("StravaWebhooksStack", () => {
     });
   });
 
-  it("runs both functions on Node.js 22 on ARM", () => {
+  it("runs every function on Node.js 22 on ARM", () => {
     const functions = template.findResources("AWS::Lambda::Function", {
       Properties: { Runtime: "nodejs22.x", Architectures: ["arm64"] }
     });
-    expect(Object.keys(functions)).toHaveLength(2);
+    expect(Object.keys(functions)).toHaveLength(4);
+  });
+
+  it("runs the catch-up every night at 3:00 Pacific, with retries", () => {
+    template.hasResourceProperties("AWS::Scheduler::Schedule", {
+      ScheduleExpression: "cron(0 3 * * ? *)",
+      ScheduleExpressionTimezone: "America/Los_Angeles",
+      State: "ENABLED",
+      Target: Match.objectLike({ RetryPolicy: { MaximumRetryAttempts: 2, MaximumEventAgeInSeconds: 3600 } })
+    });
+  });
+
+  it("alarms when the nightly catch-up fails", () => {
+    template.hasResourceProperties("AWS::CloudWatch::Alarm", {
+      MetricName: "Errors",
+      Namespace: "AWS/Lambda",
+      Threshold: 1,
+      AlarmActions: [Match.anyValue()]
+    });
   });
 
   it("lets each function read only its own parameters", () => {
@@ -50,7 +68,8 @@ describe("StravaWebhooksStack", () => {
     );
     const names = JSON.stringify(ssmResources);
 
-    expect(ssmResources).toHaveLength(6);
+    // ingest 2, worker 4, catch-up 4, export 2
+    expect(ssmResources).toHaveLength(12);
     expect(names).toContain("parameter/carbup/DATABASE_URL");
     expect(names).toContain("parameter/carbup/STRAVA_VERIFY_TOKEN");
     expect(names).not.toContain("parameter/carbup/*");
@@ -76,6 +95,33 @@ describe("StravaWebhooksStack", () => {
       Protocol: "email",
       Endpoint: "alerts@example.com"
     });
+  });
+
+  it("keeps exports in a private, encrypted bucket that deletes them after a day", () => {
+    template.hasResourceProperties("AWS::S3::Bucket", {
+      PublicAccessBlockConfiguration: {
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true
+      },
+      BucketEncryption: Match.objectLike({
+        ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: "AES256" } }]
+      }),
+      LifecycleConfiguration: { Rules: [Match.objectLike({ ExpirationInDays: 1, Status: "Enabled" })] }
+    });
+    template.hasResourceProperties("AWS::S3::BucketPolicy", {
+      PolicyDocument: Match.objectLike({
+        Statement: Match.arrayWith([
+          Match.objectLike({ Effect: "Deny", Condition: { Bool: { "aws:SecureTransport": "false" } } })
+        ])
+      })
+    });
+  });
+
+  it("exposes GET /export", () => {
+    template.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "GET /export" });
+    template.hasOutput("ExportUrl", Match.anyValue());
   });
 
   it("keeps logs for a month", () => {

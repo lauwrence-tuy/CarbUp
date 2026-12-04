@@ -169,3 +169,33 @@ jobs:
           APP_URL: http://localhost:3000
           TOKEN_ENCRYPTION_KEY: ci_token_encryption_key
           SESSION_SECRET: ci_session_secret
+
+  infra:
+    name: AWS stack synth
+    # Builds the CloudFormation template and Lambda bundles for infra/ without
+    # any AWS credentials, so a broken stack or bundle fails here instead of
+    # at `cdk deploy`. Deploying stays a manual step (see infra/README.md).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Synthesize the stack
+        # alertEmail normally comes from the gitignored infra/cdk.context.json.
+        run: pnpm cdk synth --quiet -c alertEmail=alerts@example.com
+      - name: Check the Lambda bundles carry the Prisma engine
+        run: |
+          missing=0
+          for asset in infra/cdk.out/asset.*/; do
+            [ -f "$asset/index.js" ] || continue
+            if grep -q "PrismaClient" "$asset/index.js" && [ ! -f "$asset/libquery_engine-linux-arm64-openssl-3.0.x.so.node" ]; then
+              echo "::error::$asset uses Prisma but has no linux-arm64 query engine"
+              missing=1
+            fi
+          done
+          exit $missing
