@@ -4,6 +4,29 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.6.1] — AWS deploys from GitHub
+
+### Changed
+- The AWS stack moved to a standalone account (`656089613288`) in
+  `us-west-2`, next to the Neon database, so worker queries no longer cross
+  the country. Account and region are pinned in `infra/bin/carbup.ts`. The
+  Strava webhook subscription now points at the new API, and Vercel's
+  `EXPORT_API_URL` at its `/export` route.
+- `README.md` lists the five CI jobs; `infra/README.md` covers the new
+  account, GitHub deploys and `ALERT_EMAIL`.
+
+### Added
+- `.github/workflows/deploy-aws.yml`: deploys `CarbUpStravaWebhooks` on
+  pushes to `main` that touch `infra/`, `lib/`, `prisma/` or dependencies, and
+  on demand. Signs in with GitHub OIDC through
+  `aws-actions/configure-aws-credentials@v6`; no AWS keys are stored. Stops
+  if the `ALERT_EMAIL` repository variable is missing.
+- `CarbUpGithubDeploy` stack (`infra/stacks/github-deploy-stack.ts`): the
+  GitHub OIDC provider and role `carbup-github-deploy`, trusted only for
+  `repo:lauwrence-tuy/CarbUp:ref:refs/heads/main`, 1-hour sessions, allowed
+  only to assume the CDK bootstrap roles. Deployed by hand, never by CI.
+  3 CDK assertion tests.
+
 ## [0.6.0] — Nightly catch-up and data export
 
 ### Added

@@ -11,6 +11,15 @@ export default function ChangelogPage() {
       title="What's New"
       description={`You're on version ${APP_VERSION}.`}
     >
+      <InfoBlock title="0.6.1 — Faster background updates">
+        <ul className="ml-4 list-disc space-y-1.5">
+          <li>
+            The services that bring in your Strava activities now run next to
+            CarbUp&rsquo;s database, so new rides are saved a little sooner.
+          </li>
+        </ul>
+      </InfoBlock>
+
       <InfoBlock title="0.6.0 — Nightly catch-up and data export">
         <ul className="ml-4 list-disc space-y-1.5">
           <li>

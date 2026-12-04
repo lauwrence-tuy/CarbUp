@@ -114,7 +114,7 @@ pnpm build
 
 ### Continuous integration
 
-Every pull request (and every push to `main`) runs four GitHub Actions jobs
+Every pull request (and every push to `main`) runs five GitHub Actions jobs
 in `.github/workflows/ci.yml`, in parallel:
 
 - **Lint and type check**: ESLint, then `tsc --noEmit` (the only check that
@@ -126,11 +126,17 @@ in `.github/workflows/ci.yml`, in parallel:
   `next start` and its own `postgres:17` container. The Playwright report is
   uploaded when a test fails.
 - **Production build**: `next build`.
+- **AWS stack synth**: `cdk synth` with no AWS credentials, plus a check that
+  every Lambda bundle using Prisma carries its query engine.
 
 The tests job also scores the meal-parsing eval from recorded outputs
 (`pnpm eval:meals`, free). `.github/workflows/ai-eval.yml` runs the same eval
 against the real Claude API on pushes to `main` that touch `lib/ai/` or
 `evals/`, and on demand; it needs an `ANTHROPIC_API_KEY` repository secret.
+
+Merges to `main` that change the AWS code also deploy it:
+`.github/workflows/deploy-aws.yml` signs in to AWS with GitHub's OIDC token
+(no stored keys) and runs `cdk deploy`. See [infra/README.md](infra/README.md).
 
 Dependabot (`.github/dependabot.yml`) opens weekly grouped updates for npm
 packages and GitHub Actions. Major versions are skipped and upgraded by hand on

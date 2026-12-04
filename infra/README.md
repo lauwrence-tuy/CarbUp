@@ -44,20 +44,21 @@ Strava ──POST──▶ API Gateway (HTTP API) ──▶ ingest Lambda ──
   read only the parameters it needs.
 
 The stack is AWS CDK in TypeScript (`stacks/strava-webhooks-stack.ts`) and
-deploys to `us-east-2` (Ohio). This AWS account only allows regional services
-there: Lambda, CloudFormation and Parameter Store are denied in other regions.
-The database is in us-west-2, so each worker query crosses the country. That adds
-roughly a third of a second per event, which doesn't matter for a background job.
+deploys to account `656089613288` in `us-west-2` (Oregon), the same region as
+the Neon database. Both are pinned in `bin/carbup.ts`, so a deploy can't land
+anywhere else. A second stack, `CarbUpGithubDeploy`
+(`stacks/github-deploy-stack.ts`), holds the role GitHub Actions uses to deploy.
 
 ## One-time setup
 
-You need the AWS CLI signed in (`aws login --region us-east-2`) and the
+You need the AWS CLI signed in as an admin IAM user, not root
+(`aws login --profile carbup`, then `export AWS_PROFILE=carbup`), and the
 project's dependencies installed (`pnpm install`).
 
 ### 1. Bootstrap CDK in the account
 
 ```bash
-pnpm cdk bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/us-east-2"
+pnpm cdk bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/us-west-2"
 ```
 
 ### 2. Store the settings in Parameter Store
@@ -102,8 +103,11 @@ Without it, a deploy removes the email subscription.
 
 ```bash
 pnpm cdk diff
-pnpm cdk deploy
+pnpm cdk deploy --all
 ```
+
+`--all` also deploys `CarbUpGithubDeploy`. After this first time, merges to
+`main` deploy `CarbUpStravaWebhooks` on their own (see below).
 
 The output `WebhookUrl` is the callback to give Strava. AWS emails you a link
 to confirm the alarm subscription. Click it, or the alarm emails won't arrive.
@@ -136,12 +140,31 @@ the subscription's events (it picks up the new value within five minutes):
 aws ssm put-parameter --name /carbup/STRAVA_SUBSCRIPTION_ID --type String --value 123456 --overwrite
 ```
 
+## Deploys from GitHub
+
+`.github/workflows/deploy-aws.yml` deploys `CarbUpStravaWebhooks` when a push
+to `main` changes `infra/`, `lib/`, `prisma/` or the dependencies, and on
+demand (Actions → Deploy AWS → Run workflow).
+
+- **No stored AWS keys.** GitHub gives each run a short-lived OIDC token
+  naming the repo and branch. The role `carbup-github-deploy` trusts only
+  tokens for `lauwrence-tuy/CarbUp` on `main`, sessions last at most an hour,
+  and it can only assume the CDK bootstrap roles, which do the deploy.
+- **The alarm email** comes from the `ALERT_EMAIL` repository variable
+  (Settings → Secrets and variables → Actions → Variables). The workflow
+  stops before deploying if it's missing, since a deploy without it removes
+  the email subscription.
+- `CarbUpGithubDeploy` itself is only deployed by hand
+  (`pnpm cdk deploy CarbUpGithubDeploy`), so CI can't widen its own access.
+- Pull requests never deploy. CI's **AWS stack synth** job builds the template
+  and bundles with no AWS credentials.
+
 ## Day to day
 
 | Task | Command |
 |---|---|
 | See what a change would do | `pnpm cdk diff` |
-| Deploy | `pnpm cdk deploy` |
+| Deploy | merge to `main`, or `pnpm cdk deploy CarbUpStravaWebhooks` |
 | Worker logs | `aws logs tail <WorkerLogGroup output> --follow` (also `IngestLogGroup`, `CatchUpLogGroup`, `ExportLogGroup`) |
 | Run the catch-up now | `aws lambda invoke --function-name <CatchUpFunction name> /dev/stdout` |
 | Messages in the dead-letter queue | `aws sqs get-queue-attributes --queue-url <url> --attribute-names ApproximateNumberOfMessages` |
@@ -160,14 +183,3 @@ aws ssm put-parameter --name /carbup/STRAVA_SUBSCRIPTION_ID --type String --valu
 - Every bundle that uses Prisma (worker, catch-up, export) carries the engine.
   CI's **AWS stack synth** job builds the template and bundles on each PR with
   no AWS credentials and fails if a Prisma bundle is missing its engine.
-- This account was made with AWS's newer sign-up, whose built-in policies
-  block creating an IAM OIDC provider. So GitHub Actions can't deploy with
-  OIDC yet, and deploys run from a signed-in laptop for now. Ways forward:
-  1. **Keep deploying by hand** (today). CI still catches broken stacks.
-  2. **A standalone AWS account** (classic sign-up, outside AWS's managed
-     organization), where GitHub's OIDC provider can be created. CI then
-     assumes a deploy role limited to this repo's `main` branch, with no stored
-     keys.
-  3. **Access keys stored in GitHub secrets.** Works in this account, but they
-     are long-lived and have to be rotated by hand, so it's the least safe
-     option.
