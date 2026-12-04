@@ -12,7 +12,7 @@ const today = getLocalDateKey(new Date());
 
 /** Answers every Messages call with `output` and records what was sent. */
 function mockClaude(output: unknown, overrides: Parameters<typeof anthropicMessage>[1] = {}) {
-  const calls: { body: { messages: { content: string }[] } }[] = [];
+  const calls: { body: { model: string; messages: { content: string }[] } }[] = [];
 
   server.use(
     http.post(ANTHROPIC_MESSAGES, async ({ request: sent }) => {
@@ -104,6 +104,9 @@ describe("POST /api/ai/fueling-coach", () => {
     });
     expect(body.disclaimer).toMatch(/Not medical/);
 
+    // The coach runs on Haiku even though meal parsing is set to Opus here.
+    expect(calls[0].body.model).toBe("claude-haiku-5-5");
+
     // Only the plan's numbers go to the model; no ride names or food names.
     const sent = calls[0].body.messages[0].content;
     expect(sent).toContain('"targetG":560');
@@ -111,7 +114,13 @@ describe("POST /api/ai/fueling-coach", () => {
     expect(sent).not.toContain("Oatmeal");
 
     const [row] = await prisma.aiRequest.findMany({ where: { userId: user.id } });
-    expect(row).toMatchObject({ kind: "fueling-coach", cached: false, inputTokens: 800, outputTokens: 200 });
+    expect(row).toMatchObject({
+      kind: "fueling-coach",
+      model: "claude-haiku-5-5",
+      cached: false,
+      inputTokens: 800,
+      outputTokens: 200
+    });
   });
 
   it("answers the same day again from the cache, for free", async () => {
