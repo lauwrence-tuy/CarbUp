@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../lib/generated/prisma/client";
 import { getLocalDateKey } from "../../lib/date";
 import { createSessionToken, SESSION_COOKIE_NAME } from "../../lib/session";
 import { encryptToken } from "../../lib/token-crypto";
@@ -10,7 +11,9 @@ import { E2E_BASE_URL, E2E_DATABASE_URL, E2E_ENV } from "./env";
 process.env.SESSION_SECRET = E2E_ENV.SESSION_SECRET;
 process.env.TOKEN_ENCRYPTION_KEY = E2E_ENV.TOKEN_ENCRYPTION_KEY;
 
-const prisma = new PrismaClient({ datasourceUrl: E2E_DATABASE_URL });
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: E2E_DATABASE_URL })
+});
 const FOOD = "E2E Overnight Oats";
 
 test.beforeEach(async ({ context }) => {

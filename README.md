@@ -126,8 +126,8 @@ in `.github/workflows/ci.yml`, in parallel:
   `next start` and its own `postgres:17` container. The Playwright report is
   uploaded when a test fails.
 - **Production build**: `next build`.
-- **AWS stack synth**: `cdk synth` with no AWS credentials, plus a check that
-  every Lambda bundle using Prisma carries its query engine.
+- **AWS stack synth**: `cdk synth` with no AWS credentials, then loads every
+  Lambda bundle in Node to catch packaging errors.
 
 The tests job also scores the meal-parsing eval from recorded outputs
 (`pnpm eval:meals`, free). `.github/workflows/ai-eval.yml` runs the same eval

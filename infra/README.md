@@ -173,13 +173,13 @@ demand (Actions → Deploy AWS → Run workflow).
 
 ## Notes
 
-- The worker bundles Prisma's Linux ARM query engine
-  (`binaryTargets` in `prisma/schema.prisma`). esbuild bundles the code, and
-  the engine and `schema.prisma` are copied next to it.
+- Prisma 7's client is plain TypeScript plus a WebAssembly query compiler
+  and talks to Postgres through `pg`, so esbuild bundles everything into one
+  `index.js`: there's no engine binary to copy.
 - The queue feeds at most two worker instances at a time, to stay within
   Strava's shared rate limit (100 requests per 15 minutes) and Neon's
   connection limits.
 - The **Sync** button in the app still works as a manual catch-up.
-- Every bundle that uses Prisma (worker, catch-up, export) carries the engine.
-  CI's **AWS stack synth** job builds the template and bundles on each PR with
-  no AWS credentials and fails if a Prisma bundle is missing its engine.
+- CI's **AWS stack synth** job builds the template and bundles on each PR with
+  no AWS credentials, then loads every bundle in Node to catch packaging
+  errors (a missing module, `import.meta` in a CommonJS bundle) before deploy.

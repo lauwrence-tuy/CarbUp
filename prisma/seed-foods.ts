@@ -9,7 +9,7 @@
  *
  * Idempotent: re-running upserts by (source, externalId).
  */
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma";
 import {
   normalizeUsdaFood,
   type NormalizedFood,
@@ -22,7 +22,6 @@ const PAGE_SIZE = 200;
 const WRITE_CONCURRENCY = 10;
 const PAGE_DELAY_MS = 150;
 
-const prisma = new PrismaClient();
 const dryRun = process.argv.includes("--dry-run");
 
 function apiKey(): string {

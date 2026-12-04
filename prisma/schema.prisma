@@ -1,13 +1,16 @@
+// Prisma 7's TypeScript client: no query engine binary. It talks to Postgres
+// through the `pg` driver (see lib/prisma.ts), so the same code runs on
+// Vercel, in the AWS Lambdas and in tests. Generated on install; not in git.
 generator client {
-  provider = "prisma-client-js"
-  // "native" for this machine and Vercel; the Linux ARM engine is copied into
-  // the Strava webhook worker Lambda (infra/).
-  binaryTargets = ["native", "linux-arm64-openssl-3.0.x"]
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+  // CommonJS: the Lambdas are bundled as CommonJS, where import.meta is empty.
+  moduleFormat = "cjs"
 }
 
+// The connection string for the CLI (migrations) lives in prisma.config.ts.
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model User {
