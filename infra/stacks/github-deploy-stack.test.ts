@@ -9,7 +9,7 @@ beforeAll(() => {
   const app = new cdk.App();
   const stack = new GithubDeployStack(app, "TestDeploy", {
     env: { account: "123456789012", region: "us-west-2" },
-    repository: "owner/repo",
+    subjectPrefix: "repo:owner@1/repo@2",
     branch: "main"
   });
   template = Template.fromStack(stack);
@@ -33,7 +33,7 @@ describe("GithubDeployStack", () => {
             Condition: {
               StringEquals: {
                 "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                "token.actions.githubusercontent.com:sub": "repo:owner/repo:ref:refs/heads/main"
+                "token.actions.githubusercontent.com:sub": "repo:owner@1/repo@2:ref:refs/heads/main"
               }
             }
           })
