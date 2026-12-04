@@ -18,6 +18,12 @@ feature work.
   `index.js`, and `infra/stacks/strava-webhooks-stack.ts` no longer copies the
   engine or `schema.prisma`. CI's **AWS stack synth** job now loads every
   bundle in Node instead of checking for the engine file.
+- Next 15.5 → 16.5 (Turbopack builds) and `eslint-config-next` 16. ESLint
+  uses the config's native flat exports, so `@eslint/eslintrc` is gone; ESLint
+  stays on 9 because the plugins Next bundles don't support 10 yet. The new
+  `react-hooks/purity` and `react-hooks/set-state-in-effect` rules are
+  warnings for now (6 spots). `tsconfig.json` takes Next 16's `jsx:
+  "react-jsx"`.
 
 ### Fixed
 - Cleared four `postcss` advisories (2 high, 2 moderate:
