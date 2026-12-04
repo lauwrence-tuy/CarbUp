@@ -30,3 +30,8 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+
+overrides:
+  # Next pins postcss 8.4.31, which has open advisories (sourceMappingURL file
+  # reads, </style> escaping). Lift every copy to a patched 8.5.x.
+  postcss: ^8.5.23
