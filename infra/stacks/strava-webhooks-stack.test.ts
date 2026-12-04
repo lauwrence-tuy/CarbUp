@@ -9,7 +9,7 @@ beforeAll(() => {
   // Skip esbuild bundling: these tests check the infrastructure, not the code.
   const app = new cdk.App({ context: { "aws:cdk:bundling-stacks": [] } });
   const stack = new StravaWebhooksStack(app, "TestStack", {
-    env: { account: "123456789012", region: "us-west-2" },
+    env: { account: "123456789012", region: "us-east-2" },
     parameterPrefix: "/carbup",
     alertEmail: "alerts@example.com"
   });

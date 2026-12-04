@@ -30,17 +30,20 @@ Strava ──POST──▶ API Gateway (HTTP API) ──▶ ingest Lambda ──
   read only the parameters it needs.
 
 The stack is AWS CDK in TypeScript (`stacks/strava-webhooks-stack.ts`) and
-deploys to `us-west-2`, next to the production database.
+deploys to `us-east-2` (Ohio). This AWS account only allows regional services
+there: Lambda, CloudFormation and Parameter Store are denied in other regions.
+The database is in us-west-2, so each worker query crosses the country. That adds
+roughly a third of a second per event, which doesn't matter for a background job.
 
 ## One-time setup
 
-You need the AWS CLI signed in (`aws login --region us-west-2`) and the
+You need the AWS CLI signed in (`aws login --region us-east-2`) and the
 project's dependencies installed (`pnpm install`).
 
 ### 1. Bootstrap CDK in the account
 
 ```bash
-pnpm cdk bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/us-west-2"
+pnpm cdk bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/us-east-2"
 ```
 
 ### 2. Store the settings in Parameter Store
@@ -67,9 +70,18 @@ Production settings: the worker decrypts the tokens the website stored.
 
 ### 3. Deploy
 
+Save the alarm email once in `infra/cdk.context.json`. CDK reads that file on
+every run, and it's gitignored, so the address stays out of the repo:
+
+```json
+{ "alertEmail": "you@example.com" }
+```
+
+Without it, a deploy removes the email subscription.
+
 ```bash
 pnpm cdk diff
-pnpm cdk deploy -c alertEmail=you@example.com
+pnpm cdk deploy
 ```
 
 The output `WebhookUrl` is the callback to give Strava. AWS emails you a link
@@ -101,7 +113,7 @@ aws ssm put-parameter --name /carbup/STRAVA_SUBSCRIPTION_ID --type String --valu
 |---|---|
 | See what a change would do | `pnpm cdk diff` |
 | Deploy | `pnpm cdk deploy` |
-| Worker logs | `aws logs tail /aws/lambda/<WorkerFunction name> --follow` |
+| Worker logs | `aws logs tail <WorkerLogGroup output> --follow` (ingest: `IngestLogGroup`) |
 | Messages in the dead-letter queue | `aws sqs get-queue-attributes --queue-url <url> --attribute-names ApproximateNumberOfMessages` |
 | Retry dead-lettered events | `aws sqs start-message-move-task --source-arn <dead-letter queue ARN>` |
 | Strava subscription | `curl -G https://www.strava.com/api/v3/push_subscriptions -d client_id=… -d client_secret=…` |

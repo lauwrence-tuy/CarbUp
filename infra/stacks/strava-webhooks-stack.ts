@@ -100,6 +100,15 @@ export class StravaWebhooksStack extends cdk.Stack {
       externalModules: ["@aws-sdk/*"]
     } satisfies nodejs.BundlingOptions;
 
+    const ingestLogs = new logs.LogGroup(this, "IngestLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+    const workerLogs = new logs.LogGroup(this, "WorkerLogs", {
+      retention: logs.RetentionDays.ONE_MONTH,
+      removalPolicy: cdk.RemovalPolicy.DESTROY
+    });
+
     const ingestParameters = ["STRAVA_VERIFY_TOKEN", "STRAVA_SUBSCRIPTION_ID"];
     const ingestFunction = new nodejs.NodejsFunction(this, "IngestFunction", {
       ...sharedFunctionProps,
@@ -114,10 +123,7 @@ export class StravaWebhooksStack extends cdk.Stack {
         NODE_OPTIONS: "--enable-source-maps"
       },
       bundling: sharedBundling,
-      logGroup: new logs.LogGroup(this, "IngestLogs", {
-        retention: logs.RetentionDays.ONE_MONTH,
-        removalPolicy: cdk.RemovalPolicy.DESTROY
-      })
+      logGroup: ingestLogs
     });
     queue.grantSendMessages(ingestFunction);
     readParameters(ingestFunction, ingestParameters);
@@ -152,10 +158,7 @@ export class StravaWebhooksStack extends cdk.Stack {
           ]
         }
       },
-      logGroup: new logs.LogGroup(this, "WorkerLogs", {
-        retention: logs.RetentionDays.ONE_MONTH,
-        removalPolicy: cdk.RemovalPolicy.DESTROY
-      })
+      logGroup: workerLogs
     });
     readParameters(workerFunction, workerParameters);
 
@@ -213,6 +216,8 @@ export class StravaWebhooksStack extends cdk.Stack {
       value: `${api.apiEndpoint}/strava/webhook`
     });
     new cdk.CfnOutput(this, "QueueName", { value: queue.queueName });
+    new cdk.CfnOutput(this, "IngestLogGroup", { value: ingestLogs.logGroupName });
+    new cdk.CfnOutput(this, "WorkerLogGroup", { value: workerLogs.logGroupName });
     new cdk.CfnOutput(this, "DeadLetterQueueName", { value: deadLetterQueue.queueName });
   }
 }

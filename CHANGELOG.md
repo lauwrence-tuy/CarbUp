@@ -8,7 +8,7 @@ feature work.
 
 ### Added
 - Event-driven Strava ingestion on AWS (`infra/`, AWS CDK in TypeScript,
-  stack `CarbUpStravaWebhooks` in us-west-2): API Gateway HTTP API
+  stack `CarbUpStravaWebhooks` in us-east-2): API Gateway HTTP API
   (`GET`/`POST /strava/webhook`, throttled to 10 req/s) → ingest Lambda →
   SQS → worker Lambda → Postgres, replacing button-only polling.
 - Ingest Lambda (`infra/lambda/strava-webhook-ingest.ts`): answers Strava's
