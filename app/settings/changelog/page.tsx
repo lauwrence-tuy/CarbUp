@@ -11,6 +11,15 @@ export default function ChangelogPage() {
       title="What's New"
       description={`You're on version ${APP_VERSION}.`}
     >
+      <InfoBlock title="0.6.3 — Upkeep">
+        <ul className="ml-4 list-disc space-y-1.5">
+          <li>
+            Security and maintenance updates under the hood. Nothing changes
+            in how CarbUp looks or works.
+          </li>
+        </ul>
+      </InfoBlock>
+
       <InfoBlock title="0.6.2 — Behind-the-scenes fix">
         <ul className="ml-4 list-disc space-y-1.5">
           <li>

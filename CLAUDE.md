@@ -1,5 +1,7 @@
 # CarbUp
 
+@AGENTS.md
+
 ## Release notes: update them with every change
 
 Every pull request that changes what the app does must update the release
@@ -19,10 +21,10 @@ There are two places to update, and they must agree:
 - If the top entry is **unreleased** (its version isn't on `main` yet), add
   your notes to that entry.
 - If the top entry is already on `main`, start a new entry and bump the
-  version in all three places: `package.json`, `lib/app-meta.ts`
+  version in all four files: `package.json`, `lib/app-meta.ts`
   (`APP_VERSION`), and both release-notes files. Pre-1.0, so new features bump
-  the minor version (0.4.0 → 0.5.0) and fixes alone bump the patch version
-  (0.4.0 → 0.4.1).
+  the minor version (0.4.0 → 0.5.0); fixes or internal work alone bump the
+  patch version (0.4.0 → 0.4.1).
 - Give each new entry a short title: `## [0.5.0] — Title` in `CHANGELOG.md`,
   `"0.5.0 — Title"` in the `InfoBlock` on the page.
 
@@ -31,6 +33,8 @@ There are two places to update, and they must agree:
 - User-facing features, changes and fixes go in both files.
 - Internal work (CI, tests, refactors, dependency updates) goes in
   `CHANGELOG.md` only, unless users would notice it (for example, faster pages).
+- Every version still gets an entry on the What's New page. If a release is
+  all internal work, write one plain line saying so (see 0.6.3).
 
 ### Catching up
 
