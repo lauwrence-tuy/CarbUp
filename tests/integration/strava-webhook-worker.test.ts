@@ -5,7 +5,13 @@ import { decryptToken } from "@/lib/token-crypto";
 import { processWebhookJob, RetryableJobError } from "@/lib/strava-webhook-worker";
 import type { WebhookJob } from "@/lib/strava-webhook";
 import { server } from "@/tests/msw/server";
-import { STRAVA, stravaActivity, stravaTokenResponse } from "@/tests/msw/fixtures";
+import {
+  invalidClientHandler,
+  revokedRefreshTokenHandler,
+  STRAVA,
+  stravaActivity,
+  stravaTokenResponse
+} from "@/tests/msw/fixtures";
 import { createUser } from "./helpers/factories";
 
 function activityJob(athleteId: string, activityId = "42"): WebhookJob {
@@ -152,7 +158,7 @@ describe("processWebhookJob: activity events", () => {
 
   it("stops without retrying when the athlete has revoked access", async () => {
     const user = await createUser({ tokenExpiresAt: new Date(Date.now() - 1000) });
-    server.use(http.post(STRAVA.token, () => HttpResponse.json({ message: "Bad Request" }, { status: 400 })));
+    server.use(revokedRefreshTokenHandler());
 
     expect(await processWebhookJob(activityJob(user.stravaId))).toBe("token-revoked");
   });
@@ -188,10 +194,34 @@ describe("processWebhookJob: revoked access", () => {
 
   it("deletes the user when their refresh token no longer works", async () => {
     const user = await createUser({ tokenExpiresAt: new Date(Date.now() - 1000) });
-    server.use(http.post(STRAVA.token, () => HttpResponse.json({}, { status: 401 })));
+    server.use(revokedRefreshTokenHandler());
 
     expect(await processWebhookJob(deauthorizeJob(user.stravaId))).toBe("user-deleted");
     expect(await prisma.user.count()).toBe(0);
+  });
+
+  it.each([400, 401] as const)(
+    "keeps the user when Strava rejects CarbUp's own credentials (%i)",
+    async (status) => {
+      const user = await createUser({ tokenExpiresAt: new Date(Date.now() - 1000) });
+      server.use(invalidClientHandler(status));
+
+      await expect(processWebhookJob(deauthorizeJob(user.stravaId))).rejects.toThrow("Application");
+      expect(await prisma.user.count()).toBe(1);
+    }
+  );
+
+  it("keeps the user when their tokens were replaced during the check", async () => {
+    const user = await createUser();
+    server.use(
+      http.get(STRAVA.athlete, async () => {
+        await prisma.user.update({ where: { id: user.id }, data: { refreshToken: "replaced" } });
+        return HttpResponse.json({}, { status: 401 });
+      })
+    );
+
+    await expect(processWebhookJob(deauthorizeJob(user.stravaId))).rejects.toBeInstanceOf(RetryableJobError);
+    expect(await prisma.user.count()).toBe(1);
   });
 
   it("keeps the user when Strava still accepts their token (a forged event)", async () => {

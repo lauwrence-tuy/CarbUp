@@ -59,13 +59,12 @@ export function TrendsPage({
   );
   const weeklyPoints = useMemo(
     () =>
-      buildRangeBuckets({
+      buildTrailingWeeklyBuckets({
         activities: filteredActivities,
         count: 8,
-        fallbackEndDateKey: latestDateKey,
-        rangeStart
+        endDateKey: latestDateKey
       }),
-    [filteredActivities, latestDateKey, rangeStart]
+    [filteredActivities, latestDateKey]
   );
   const monthlyPoints = useMemo(
     () =>
@@ -81,7 +80,8 @@ export function TrendsPage({
     () =>
       buildTrailingWeeklyBuckets({
         activities: filteredActivities,
-        fallbackEndDateKey: latestDateKey
+        count: 4,
+        endDateKey: latestDateKey
       }),
     [filteredActivities, latestDateKey]
   );
@@ -153,7 +153,7 @@ export function TrendsPage({
           {/* Paired rows keep the two columns the same height. */}
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <Tile className="flex h-full flex-col !p-6">
-              <CardHeading title="Weekly calories" helper={selectedTimeframe} />
+              <CardHeading title="Weekly calories" helper="Past 8 weeks, ending today" />
               <div className="mt-8 flex min-h-40 flex-1 items-end gap-2 sm:gap-3">
                 {weeklyPoints.map((point) => (
                   <div key={point.label} className="flex h-full flex-1 flex-col justify-end gap-3">

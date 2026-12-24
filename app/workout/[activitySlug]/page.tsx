@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ActivityDetailPage } from "@/components/workouts/activity-detail-page";
-import { getActivitySlug } from "@/lib/activity-slug";
+import { getActivityIdFromSlug } from "@/lib/activity-slug";
 import { formatActivityTime, formatWorkoutDate } from "@/lib/date";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserId } from "@/lib/session";
@@ -17,17 +17,6 @@ type ActivityRouteProps = {
   }>;
 };
 
-type ActivityDetailRow = {
-  stravaActivityId: string;
-  name: string;
-  type: string;
-  calories: number | null;
-  movingTime: number | null;
-  sufferScore: number | null;
-  distance: number | null;
-  startDate: Date;
-};
-
 export default async function ActivityRoute({ params }: ActivityRouteProps) {
   const { activitySlug } = await params;
   const userId = await getCurrentUserId();
@@ -36,28 +25,10 @@ export default async function ActivityRoute({ params }: ActivityRouteProps) {
     notFound();
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      // The slug is derived from the name, so match on names only and load
-      // the full row for the one activity that matches.
-      activities: {
-        orderBy: { startDate: "desc" },
-        select: { id: true, name: true }
-      }
-    }
-  });
-
-  if (!user) {
-    notFound();
-  }
-
-  const match = user.activities.find(
-    (item) => getActivitySlug(item.name) === activitySlug
-  );
-  const activity: ActivityDetailRow | null = match
-    ? await prisma.activity.findUnique({
-        where: { id: match.id },
+  const stravaActivityId = getActivityIdFromSlug(activitySlug);
+  const activity = stravaActivityId
+    ? await prisma.activity.findFirst({
+        where: { userId, stravaActivityId },
         select: {
           stravaActivityId: true,
           name: true,

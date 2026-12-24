@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { getFreshStravaAccessToken, StravaRequestError } from "./strava";
+import { getFreshStravaAccessToken, isRevokedTokenError } from "./strava";
 import { getChangedFields, toActivityFields, type StravaActivity } from "./strava-activities";
 import type { WebhookJob } from "./strava-webhook";
 
@@ -34,10 +34,6 @@ export type CatchUpSummary = {
 };
 
 type Enqueue = (jobs: WebhookJob[]) => Promise<void>;
-
-function isRevokedTokenError(error: unknown) {
-  return error instanceof StravaRequestError && (error.status === 400 || error.status === 401);
-}
 
 /** Which of one user's recent activities need a worker job. */
 export function findActivitiesToReconcile(
@@ -120,6 +116,7 @@ export async function runStravaCatchUp({
         summary.queued += 1;
         continue;
       }
+      console.error("Catch-up could not refresh a Strava token", error);
       summary.failed += 1;
       continue;
     }

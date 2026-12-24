@@ -1,6 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "./prisma";
-import { getFreshStravaAccessToken, StravaRequestError } from "./strava";
+import { getFreshStravaAccessToken, isRevokedTokenError } from "./strava";
 import {
   getChangedFields,
   toActivityFields,
@@ -36,11 +36,6 @@ const userTokenSelect = {
   refreshToken: true,
   tokenExpiresAt: true
 } as const;
-
-/** 400/401 from the token endpoint means the athlete revoked CarbUp's access. */
-function isRevokedTokenError(error: unknown) {
-  return error instanceof StravaRequestError && (error.status === 400 || error.status === 401);
-}
 
 function throwForStatus(response: Response, what: string): never {
   if (response.status === 429) {
@@ -197,7 +192,16 @@ async function handleDeauthorization(job: Extract<WebhookJob, { kind: "deauthori
   }
 
   // Same as "Disconnect Strava" in settings: the user and their data go.
-  await prisma.user.deleteMany({ where: { id: user.id } });
+  // Only if their tokens are still the ones just checked: a sign-in or refresh
+  // elsewhere in the meantime replaces them, so check again with the new ones.
+  const { count } = await prisma.user.deleteMany({
+    where: { id: user.id, refreshToken: user.refreshToken }
+  });
+
+  if (count === 0) {
+    throw new RetryableJobError(`Tokens for athlete ${job.athleteId} changed during the check.`);
+  }
+
   return "user-deleted" as const;
 }
 

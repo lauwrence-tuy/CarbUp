@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Download,
   Flame,
-  LogOut,
   Mail,
   Scale,
   Shield,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react";
 import { Tag, Tile } from "@carbon/react";
 import type { SettingsActionState } from "@/app/settings/actions";
+import { DisconnectStrava } from "./disconnect-strava";
 import { APP_VERSION } from "@/lib/app-meta";
 import {
   calculateBaseTdee,
@@ -537,15 +537,7 @@ export function SettingsForm({
               </div>
 
               {isStravaConnected ? (
-                <form action="/api/strava/disconnect" className="mt-4" method="post">
-                  <button
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-app-red/12 px-5 text-sm font-bold text-app-red transition hover:bg-app-red hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cds-focus"
-                    type="submit"
-                  >
-                    <LogOut className="size-4" aria-hidden="true" />
-                    Disconnect Strava
-                  </button>
-                </form>
+                <DisconnectStrava />
               ) : (
                 // Plain <a>: a Next <Link> to an API route fires a client fetch first,
                 // which hits /api/strava/auth twice and can mismatch the OAuth state.

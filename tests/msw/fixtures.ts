@@ -48,6 +48,32 @@ export function stravaTokenResponse(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** Strava refusing a refresh token, as it does once the athlete revokes access. */
+export function revokedRefreshTokenHandler() {
+  return http.post(STRAVA.token, () =>
+    HttpResponse.json(
+      {
+        message: "Bad Request",
+        errors: [{ resource: "RefreshToken", field: "refresh_token", code: "invalid" }]
+      },
+      { status: 400 }
+    )
+  );
+}
+
+/** Strava refusing CarbUp's own client ID or secret. */
+export function invalidClientHandler(status: 400 | 401) {
+  return http.post(STRAVA.token, () =>
+    HttpResponse.json(
+      {
+        message: status === 400 ? "Bad Request" : "Authorization Error",
+        errors: [{ resource: "Application", field: "client_id", code: "invalid" }]
+      },
+      { status }
+    )
+  );
+}
+
 /** Strava activity list: returns `activities` on page 1 and nothing after. */
 export function stravaActivitiesHandler(
   activities: StravaSummary[],
