@@ -11,6 +11,36 @@ export default function ChangelogPage() {
       title="What's New"
       description={`You're on version ${APP_VERSION}.`}
     >
+      <InfoBlock title="0.6.4 — Safer accounts and five fixes">
+        <ul className="ml-4 list-disc space-y-1.5">
+          <li>
+            Disconnect Strava now asks first. It lists what will be deleted,
+            and nothing happens until you confirm.
+          </li>
+          <li>
+            Fixed: a problem with CarbUp&rsquo;s own connection to Strava could
+            have been mistaken for you disconnecting, which deletes your
+            account. Accounts are now kept when that happens.
+          </li>
+          <li>
+            Fixed: when several workouts had the same name, such as
+            &ldquo;Morning Ride&rdquo;, they all opened the newest one. Each
+            now opens its own page. Old bookmarks to a workout no longer work,
+            so open it again from Workouts.
+          </li>
+          <li>
+            Fixed: Momentum on Trends compared part of a period with a full
+            one, so steady training looked like a drop. It now compares your
+            last 7 days with the 7 days before, and Weekly calories shows real
+            weeks.
+          </li>
+          <li>
+            Fixed: the barcode scanner&rsquo;s camera showed a black picture
+            and never read a barcode.
+          </li>
+        </ul>
+      </InfoBlock>
+
       <InfoBlock title="0.6.3 — Upkeep">
         <ul className="ml-4 list-disc space-y-1.5">
           <li>

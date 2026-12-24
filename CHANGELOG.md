@@ -4,6 +4,40 @@ All notable changes to CarbUp are recorded here. Versioning is
 [semver](https://semver.org/); the app is pre-1.0, so minor versions carry
 feature work.
 
+## [0.6.4] — Safer accounts and five fixes
+
+### Added
+- `tests/e2e/disconnect.spec.ts` and `tests/e2e/barcode-scanner.spec.ts`
+  (canvas stream and stub `BarcodeDetector`), with the shared sign-in moved to
+  `tests/e2e/session.ts`; `tests/integration/workout-page.test.ts`.
+
+### Changed
+- `components/settings/disconnect-strava.tsx`: Disconnect Strava asks for
+  confirmation and lists what is deleted before posting to
+  `/api/strava/disconnect`.
+- Workout links are `/workout/<name>-<stravaActivityId>` (`getActivitySlug`),
+  and the page looks up the ID for the signed-in user
+  (`getActivityIdFromSlug`). Links without an ID now answer 404.
+
+### Fixed
+- `isRevokedTokenError` (now in `lib/strava.ts`, shared by the webhook worker
+  and the nightly catch-up) treated every 400/401 from Strava's token endpoint
+  as the athlete revoking access, so a wrong `STRAVA_CLIENT_SECRET` could
+  delete users. It now needs an error naming the refresh token. Anything else
+  is retried by the worker (then dead-letter queue and alarm) or counted as
+  failed by the catch-up (its alarm). `StravaRequestError` carries the
+  response `body`.
+- `handleDeauthorization` only deletes the user while the refresh token it
+  checked is still the stored one, so a sign-in during the check is safe.
+- Workouts sharing a name all opened the newest one.
+- Trends compared a 6-day bucket with a 12-day one: 90 days split into 8
+  buckets. Weekly calories, Momentum and the insights use
+  `buildTrailingWeeklyBuckets` with 8 full weeks ending today; it takes a
+  `count` and an `endDateKey` instead of ending on the latest activity.
+- `components/nutrition/barcode-scanner.tsx` attached the camera stream before
+  its `<video>` was rendered, so nothing showed and the scan loop stopped. The
+  element is now always rendered while the scanner is open.
+
 ## [0.6.3] — Upkeep
 
 ### Changed

@@ -4,7 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { LOOKBACK_DAYS, runStravaCatchUp } from "@/lib/strava-catch-up";
 import type { WebhookJob } from "@/lib/strava-webhook";
 import { server } from "@/tests/msw/server";
-import { STRAVA, stravaActivitiesHandler, stravaActivity } from "@/tests/msw/fixtures";
+import {
+  invalidClientHandler,
+  revokedRefreshTokenHandler,
+  STRAVA,
+  stravaActivitiesHandler,
+  stravaActivity
+} from "@/tests/msw/fixtures";
 import { createUser } from "./helpers/factories";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -80,7 +86,7 @@ describe("runStravaCatchUp", () => {
 
   it("queues a deauthorize job when a user's refresh token no longer works", async () => {
     const user = await createUser({ tokenExpiresAt: new Date(Date.now() - 1000) });
-    server.use(http.post(STRAVA.token, () => HttpResponse.json({}, { status: 400 })));
+    server.use(revokedRefreshTokenHandler());
     const { jobs, enqueue } = collector();
 
     const summary = await runStravaCatchUp({ enqueue });
@@ -88,6 +94,23 @@ describe("runStravaCatchUp", () => {
     expect(jobs).toEqual([{ kind: "deauthorize", athleteId: user.stravaId, eventTime: expect.any(Number) }]);
     expect(summary).toMatchObject({ revoked: 1, usersChecked: 0 });
   });
+
+  it.each([400, 401] as const)(
+    "queues no deletions when Strava rejects CarbUp's own credentials (%i)",
+    async (status) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await createUser({ tokenExpiresAt: new Date(Date.now() - 1000) });
+      await createUser({ tokenExpiresAt: new Date(Date.now() - 1000) });
+      server.use(invalidClientHandler(status));
+      const { jobs, enqueue } = collector();
+
+      const summary = await runStravaCatchUp({ enqueue });
+
+      // Failed users make the Lambda throw, which raises the catch-up alarm.
+      expect(jobs).toEqual([]);
+      expect(summary).toMatchObject({ revoked: 0, failed: 2 });
+    }
+  );
 
   it("stops for the night when Strava rate-limits, leaving the rest for tomorrow", async () => {
     await createUser();

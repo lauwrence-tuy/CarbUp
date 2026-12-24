@@ -30,6 +30,7 @@ type DashboardPageProps = {
 
 type ActivityRow = {
   id: string;
+  stravaActivityId: string;
   name: string;
   type: string;
   calories: number | null;
@@ -52,6 +53,7 @@ type FoodLogRow = {
 function mapActivityToWorkout(
   activity: {
     id: string;
+    stravaActivityId: string;
     name: string;
     type: string;
     calories: number | null;
@@ -65,7 +67,7 @@ function mapActivityToWorkout(
 
   return {
     id: activity.id,
-    slug: getActivitySlug(activity.name),
+    slug: getActivitySlug(activity),
     name: activity.name,
     type: activity.type,
     calories:
@@ -100,6 +102,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             orderBy: { startDate: "desc" },
             select: {
               id: true,
+              stravaActivityId: true,
               name: true,
               type: true,
               calories: true,

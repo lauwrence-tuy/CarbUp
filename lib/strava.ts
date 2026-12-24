@@ -25,10 +25,37 @@ type StravaTokenResponse = {
 export class StravaRequestError extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    readonly body = ""
   ) {
     super(message);
     this.name = "StravaRequestError";
+  }
+}
+
+/**
+ * Whether Strava refused a token request because of the refresh token itself,
+ * meaning the athlete revoked access (or the token was replaced). A wrong
+ * client ID or secret also answers 400/401, but names the application, and says
+ * nothing about the athlete. Strava doesn't document these errors, so anything
+ * unrecognized is not treated as revoked: callers delete users based on this.
+ */
+export function isRevokedTokenError(error: unknown) {
+  if (!(error instanceof StravaRequestError) || (error.status !== 400 && error.status !== 401)) {
+    return false;
+  }
+
+  try {
+    const { errors } = JSON.parse(error.body) as {
+      errors?: Array<{ resource?: string; field?: string }>;
+    };
+
+    return (
+      Array.isArray(errors) &&
+      errors.some((item) => item?.resource === "RefreshToken" || item?.field === "refresh_token")
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -63,7 +90,8 @@ async function postTokenRequest(params: Record<string, string>) {
     const body = await response.text();
     throw new StravaRequestError(
       `Strava token request failed: ${response.status} ${body}`,
-      response.status
+      response.status,
+      body
     );
   }
 

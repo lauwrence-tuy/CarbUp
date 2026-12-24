@@ -90,8 +90,10 @@ describe("buildRangeBuckets", () => {
 });
 
 describe("buildTrailingWeeklyBuckets", () => {
-  it("makes four 7-day buckets ending on the latest activity", () => {
+  it("makes 7-day buckets ending on the given day", () => {
     const buckets = buildTrailingWeeklyBuckets({
+      count: 4,
+      endDateKey: "2026-06-28",
       activities: [
         activity("2026-05-31", { calories: 999 }),
         activity("2026-06-01", { calories: 100 }),
@@ -104,8 +106,29 @@ describe("buildTrailingWeeklyBuckets", () => {
     expect(buckets.map((b) => b.calories)).toEqual([100, 200, 0, 300]);
   });
 
-  it("uses the fallback end date when there are no activities", () => {
-    const buckets = buildTrailingWeeklyBuckets({ activities: [], fallbackEndDateKey: "2026-06-28" });
+  it("shows no change for identical days, whatever day the range ends on", () => {
+    // 120 days of 500 kcal: every weekly bucket has to cover exactly 7 of them.
+    const activities = Array.from({ length: 120 }, (_, index) =>
+      activity(new Date(Date.UTC(2026, 11, 23 - index, 12)).toISOString().slice(0, 10))
+    );
+    const buckets = buildTrailingWeeklyBuckets({ activities, count: 8, endDateKey: "2026-12-23" });
+
+    expect(buckets.map((b) => b.workouts)).toEqual(Array(8).fill(7));
+    expect(buildInsights(buckets, 56)[0]).toMatchObject({ value: "0%" });
+  });
+
+  it("leaves the newest week empty after a week without workouts", () => {
+    const buckets = buildTrailingWeeklyBuckets({
+      activities: [activity("2026-06-20")],
+      count: 4,
+      endDateKey: "2026-06-28"
+    });
+
+    expect(buckets.map((b) => b.workouts)).toEqual([0, 0, 1, 0]);
+  });
+
+  it("returns empty weeks when there are no activities", () => {
+    const buckets = buildTrailingWeeklyBuckets({ activities: [], count: 4, endDateKey: "2026-06-28" });
 
     expect(buckets[3].label).toBe("Jun 22");
     expect(buckets.every((b) => b.workouts === 0)).toBe(true);
@@ -161,7 +184,7 @@ describe("buildInsights", () => {
 
     expect(shift).toMatchObject({
       value: "+20%",
-      detail: "200 kcal above prior bucket",
+      detail: "200 kcal above the week before",
       tone: "green"
     });
     expect(consistency.value).toBe("Steady");
@@ -173,7 +196,7 @@ describe("buildInsights", () => {
 
     expect(shift).toMatchObject({
       value: "-25%",
-      detail: "250 kcal below prior bucket",
+      detail: "250 kcal below the week before",
       tone: "orange"
     });
   });

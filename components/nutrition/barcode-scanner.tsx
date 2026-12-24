@@ -114,14 +114,23 @@ export function BarcodeScanner({ onFoodFound }: BarcodeScannerProps) {
         video: { facingMode: "environment" }
       });
 
-      streamRef.current = stream;
+      const video = videoRef.current;
 
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      if (!video) {
+        // The scanner was closed while the browser asked for permission.
+        stream.getTracks().forEach((track) => track.stop());
+        return;
       }
 
+      streamRef.current = stream;
+      video.srcObject = stream;
       setCameraActive(true);
+      await video.play();
+
+      if (streamRef.current !== stream) {
+        return;
+      }
+
       setStatus("Point the camera at a barcode.");
 
       const detector = new DetectorCtor({ formats: BARCODE_FORMATS });
@@ -193,14 +202,16 @@ export function BarcodeScanner({ onFoodFound }: BarcodeScannerProps) {
 
           {detectorSupported ? (
             <div className="mt-3">
-              {cameraActive ? (
-                <video
-                  ref={videoRef}
-                  className="aspect-video w-full rounded-[14px] bg-black object-cover"
-                  muted
-                  playsInline
-                />
-              ) : (
+              {/* Always rendered: startCamera needs the element to attach the stream. */}
+              <video
+                ref={videoRef}
+                className={`aspect-video w-full rounded-[14px] bg-black object-cover ${
+                  cameraActive ? "" : "hidden"
+                }`}
+                muted
+                playsInline
+              />
+              {cameraActive ? null : (
                 <button
                   type="button"
                   onClick={() => void startCamera()}

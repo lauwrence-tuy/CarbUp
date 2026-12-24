@@ -193,23 +193,20 @@ export function buildRangeBuckets({
   return buckets.map((bucket) => bucket.point);
 }
 
+/** Totals for the last `count` full 7-day weeks, the newest ending on `endDateKey`. */
 export function buildTrailingWeeklyBuckets({
   activities,
-  fallbackEndDateKey
+  count,
+  endDateKey = formatDateKey(new Date())
 }: {
   activities: TrendActivity[];
-  fallbackEndDateKey?: string;
+  count: number;
+  endDateKey?: string;
 }) {
-  const sortedDateKeys = activities.map((activity) => activity.dateKey).sort();
-  const endDate = parseDateKey(
-    sortedDateKeys[sortedDateKeys.length - 1] ??
-      fallbackEndDateKey ??
-      formatDateKey(new Date())
-  );
-  const rangeStart = new Date(endDate);
-  rangeStart.setDate(endDate.getDate() - 27);
+  const rangeStart = parseDateKey(endDateKey);
+  rangeStart.setDate(rangeStart.getDate() - (count * 7 - 1));
 
-  const buckets = Array.from({ length: 4 }, (_, index) => {
+  const buckets = Array.from({ length: count }, (_, index) => {
     const start = new Date(rangeStart);
     start.setDate(rangeStart.getDate() + index * 7);
 
@@ -308,13 +305,13 @@ export function buildInsights(weeklyPoints: TrendPoint[], activeDays: number): I
 
   return [
     {
-      label: "Period shift",
+      label: "Weekly shift",
       value: calorieDeltaPercent > 0 ? `+${calorieDeltaPercent}%` : `${calorieDeltaPercent}%`,
       detail:
         previousWeek.calories > 0
           ? `${Math.abs(calorieDelta).toLocaleString()} kcal ${
               calorieDelta >= 0 ? "above" : "below"
-            } prior bucket`
+            } the week before`
           : "building a baseline from synced workouts",
       tone: calorieDelta >= 0 ? "green" : "orange"
     },

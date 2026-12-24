@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic";
 
 type ActivityRow = {
   id: string;
+  stravaActivityId: string;
   name: string;
   type: string;
   calories: number | null;
@@ -36,6 +37,7 @@ export default async function WorkoutsRoute() {
             take: 180,
             select: {
               id: true,
+              stravaActivityId: true,
               name: true,
               type: true,
               calories: true,
@@ -60,7 +62,7 @@ export default async function WorkoutsRoute() {
 
       return {
         id: activity.id,
-        slug: getActivitySlug(activity.name),
+        slug: getActivitySlug(activity),
         name: activity.name,
         type: activity.type,
         dateKey: getLocalDateKey(activity.startDate),
