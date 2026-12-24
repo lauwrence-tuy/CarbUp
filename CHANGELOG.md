@@ -6,11 +6,43 @@ feature work.
 
 ## [0.6.3] — Upkeep
 
+### Changed
+- Prisma 5.22 → 7.10. The schema uses the new `prisma-client` generator
+  (CommonJS output to `lib/generated/prisma`, gitignored, generated on
+  install) and the CLI reads `prisma.config.ts`, which loads `.env` with
+  `dotenv`. `lib/prisma.ts` connects through `@prisma/adapter-pg` with a
+  5-second connect timeout (Prisma 5's default) and rewrites `sslmode=require`
+  to `verify-full`, which is what `pg` already does, to keep its warning out
+  of the logs (`withExplicitSslMode`, 5 tests).
+- No query engine binary any more: the Lambda bundles are a single
+  `index.js`, and `infra/stacks/strava-webhooks-stack.ts` no longer copies the
+  engine or `schema.prisma`. CI's **AWS stack synth** job now loads every
+  bundle in Node instead of checking for the engine file.
+- Next 15.5 → 16.5 (Turbopack builds) and `eslint-config-next` 16. ESLint
+  uses the config's native flat exports, so `@eslint/eslintrc` is gone; ESLint
+  stays on 9 because the plugins Next bundles don't support 10 yet. The new
+  `react-hooks/purity` and `react-hooks/set-state-in-effect` rules are
+  warnings for now (6 spots). `tsconfig.json` takes Next 16's `jsx:
+  "react-jsx"`.
+- Vitest 3.2 → 5.1 (with `@vitest/coverage-v8`). `poolOptions` is gone, so
+  the integration project runs one file at a time with `maxWorkers: 1`.
+  Coverage on `lib/` reads 93.0% lines / 86.6% branches: v8 coverage now
+  maps branches from the source AST, so branch counts aren't comparable with
+  earlier releases.
+- msw 2 → 3. `onUnhandledRequest` is now `onUnhandledFrame`
+  (`tests/msw/server.ts`); under the old name msw 3 would only have warned
+  about real network requests from tests instead of failing them.
+
 ### Fixed
 - Cleared four `postcss` advisories (2 high, 2 moderate:
   GHSA-qx2v-qp2m-jg93, GHSA-fxqj-rqcc-2cmp and two earlier ones). Next pins
   `postcss@8.4.31`; an `overrides` entry in `pnpm-workspace.yaml` lifts every
-  copy to `^8.5.23`. `pnpm audit --prod` is clean.
+  copy to `^8.5.23`.
+- The Prisma 7 CLI brought in `cross-spawn` 7.0.6 (1 critical, 1 high,
+  Windows-only) and `effect` 3.20.0 (1 high, ReDoS); Tailwind 3 brings
+  `postcss-selector-parser` <6.1.5 (moderate). Overrides lift them to
+  `^7.1.0`, `^3.22.1` and `^6.1.5`. `pnpm audit` is clean, dev dependencies
+  included.
 
 ## [0.6.2] — Deploy sign-in fix
 
