@@ -15,3 +15,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project gotchas
+
+- **Meal prompt or schema** (`lib/ai/meal-parser.ts`): when you change either,
+  bump `MEAL_PARSER_VERSION` and re-record with
+  `pnpm eval:meals --live --record` (paid API calls, needs
+  `ANTHROPIC_API_KEY`). The version is part of the cache key, and CI fails when
+  the recording's version doesn't match.
+- **Date logic**: run `TZ=UTC pnpm test` as well as `pnpm test` before pushing.
+  CI runs in UTC, and day boundaries use the app's time zone (`APP_TIMEZONE`,
+  default `America/Los_Angeles`).
+- **Type checking**: run `pnpm exec tsc --noEmit` after changing test files.
+  `next build` skips them, so nothing else type-checks them.
+- **`DIRECT_URL`**: use Neon's direct, non-pooled URL. Production migrations run
+  against it, and Prisma Migrate's advisory lock doesn't work through the
+  pooler.
